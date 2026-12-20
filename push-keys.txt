@@ -1,5 +1,0 @@
-VAPID_PUBLIC_KEY
-BO63pVTacsT87eWY9hdmoNt7OdvnKnkyKefd99oj6S-DtgGG4xnKxVHfzST7vjUvguJXNOQwTryo88VF2uXxn9g
-
-VAPID_PRIVATE_KEY (סודי - להדביק רק ב-Supabase ולמחוק את הקובץ)
-t1tY9Mm_Pm4kufEPq7iNGxWzX-EeUy97bCkLSoPHQ9s
