@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>אפליקציית הבניין</title>
+<title>ירושלים 123, ראשון לציון</title>
 <meta name="claude:search" content="אפליקציית דיירים לבניין מגורים: לוח הודעות ועד, דיווח ומעקב תקלות עם תמונות והערות, ויומן שריון חדרים משותפים עם אישור ועד. מותאמת לטלפון, בעברית, עם שלושה סוגי משתמשים: דייר, חברת ניהול וועד. דומה לאפליקציות ניהול בניין וקהילת דיירים.">
-<meta name="version" content="1.0.5">
+<meta name="version" content="1.0.7">
 <meta name="theme-color" content="#3d6b8c">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -27,7 +27,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 .demo select{font-size:16px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card)}
 header.top{background:var(--card);color:var(--ink);padding:18px 16px;border-bottom:1px solid var(--line)}
 header.top .in{max-width:760px;margin:auto;display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
-header.top h1{margin:0;font-size:30px;line-height:1.05;font-weight:700;color:var(--brand-txt)}
+header.top h1{margin:0;font-size:clamp(24px,7vw,30px);line-height:1.1;font-weight:700;color:var(--brand-txt)}
+header.top h1 small{display:block;font-size:.6em;font-weight:500;color:var(--muted);margin-top:2px}
+header.top .who{flex:none;white-space:nowrap}
 header.top .who{font-size:14px;color:var(--muted);text-align:start}
 header.top .who button{background:none;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:4px 10px;margin-top:4px;cursor:pointer}
 main{max-width:760px;margin:auto;padding:16px 16px 24px}
@@ -73,6 +75,9 @@ img.ph{width:100%;max-height:340px;object-fit:contain;border-radius:12px;backgro
 .cmt{border-top:1px solid var(--line);padding:10px 0}
 .toast{position:fixed;bottom:84px;inset-inline:16px;margin:auto;max-width:420px;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;z-index:30;text-align:center}
 .center{max-width:420px;margin:40px auto}
+.card.inst{margin-bottom:-24px;border-color:var(--brand-txt)}
+.steps{padding-inline-start:22px}.steps li{margin:8px 0}
+.ico{display:inline-block;vertical-align:-4px;width:20px;height:20px}
 .card.pinned{border-color:var(--brand-txt);background:light-dark(#f4f8fb,#1d252d)}
 .pin{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:500;color:var(--brand-txt);margin-bottom:4px}
 .cnt{display:inline-block;min-width:22px;padding:0 6px;margin-inline-start:6px;border-radius:999px;background:var(--bad);color:#fff;font-size:13px;line-height:22px;text-align:center}
@@ -110,18 +115,20 @@ img.ph{width:100%;max-height:340px;object-fit:contain;border-radius:12px;backgro
 {
 /* ===== הגדרות: אחרי הקמת Supabase מדביקים כאן את שני הערכים. כל עוד ריקים = מצב הדגמה ===== */
 /* מספר גרסה: מתעדכן בכל שינוי שעולה לאוויר (ראו CHANGELOG.md) */
-const APP_VERSION = "1.0.5";
+const APP_VERSION = "1.0.7";
 
 const CONFIG = {
   SUPABASE_URL: "https://nndrdijcozbviaaxxxal.supabase.co",
   SUPABASE_PUBLISHABLE_KEY: "sb_publishable_FPeSOEjLrRQaUbnhrSX1zA_TwIPwLtw",   // המפתח הציבורי (sb_publishable_...). מותר שיהיה גלוי.
   VAPID_PUBLIC_KEY: "BPjdjuOOTVAs0suC5na7mQ2LPowvGZoEc7cnDMD3f3V3YbOIK8O3or2nwp8HsdjLBS0ZeIoN5v9jLSuwRDiq16k",   // מפתח ציבורי להתראות Push (נוצר בשלב ההקמה)
-  BUILDING_NAME: "הבניין שלנו"
+  BUILDING_NAME: "ירושלים 123, ראשון לציון"
 };
 
 const ROLE = {resident:"דייר", management:"חברת ניהול", committee:"ועד", admin:"מנהל מערכת"};
 /* מנהל המערכת (המשתמש של מייל הוועד) מקבל את כל הרשאות הוועד, ואי אפשר לשנות או לחסום אותו */
 const asLevel = r => r === "admin" ? "committee" : r;
+/* כותרת: החלק שלפני הפסיק גדול, והשאר בשורה קטנה מתחתיו */
+const titleHtml = () => { const [a, ...r] = CONFIG.BUILDING_NAME.split(","); return esc(a.trim()) + (r.length ? `<small>${esc(r.join(",").trim())}</small>` : ""); };
 const TST = {open:"פתוחה", in_progress_mgmt:"בטיפול חברת הניהול", in_progress_committee:"בטיפול הוועד", done:"טופלה"};
 /* דייר רואה "בטיפול" בלי לדעת מי מטפל; חברת ניהול וועד רואים את ההבחנה */
 const stLabel = st => st.startsWith("in_progress") && !["management","committee"].includes(asLevel(S.me?.role)) ? "בטיפול" : (TST[st] || st);
@@ -442,8 +449,8 @@ function demoBar(){
 function shell(inner){
   const tabs = [["news","הודעות"],["tickets","תקלות"],["rooms","חדרים"],["info","מידע"]].concat(isAdmin() ? [["admin","ניהול"]] : []);
   return `${demoBar()}
-  <header class="top"><div class="in"><h1>${esc(CONFIG.BUILDING_NAME)}</h1>
-    <div class="who">${esc(S.me.full_name)}${S.me.apartment ? ` · דירה ${esc(S.me.apartment)}` : ""}<br>${ROLE[S.me.role]}<br><button data-a="prefs">התראות</button>${S.api.demo ? "" : ` <button data-a="logout">יציאה</button>`}</div></div></header>
+  <header class="top"><div class="in"><h1>${titleHtml()}</h1>
+    <div class="who">${esc(S.me.full_name)}${S.me.apartment ? ` · דירה ${esc(S.me.apartment)}` : ""}<br>${ROLE[S.me.role]}<br><button data-a="prefs">התראות</button>${installBtn()}${S.api.demo ? "" : ` <button data-a="logout">יציאה</button>`}</div></div></header>
   <main id="main">${inner}</main>
   <div class="ver">גרסה ${APP_VERSION} · <a href="privacy.html" style="color:inherit">מדיניות פרטיות</a></div>
   <nav class="tabs">${tabs.map(([k,l]) => `<button data-a="tab" data-v="${k}" class="${S.view===k?"on":""}">${ICON[k]}${l}</button>`).join("")}</nav>`;
@@ -458,8 +465,9 @@ async function render(){
 
 /* ---- כניסה ---- */
 function renderLogin(){
-  $app.innerHTML = `${demoBar()}<header class="top"><div class="in"><h1>${esc(CONFIG.BUILDING_NAME)}</h1></div></header>
-  <main><div class="card center"><h2>כניסה לדיירים</h2>
+  $app.innerHTML = `${demoBar()}<header class="top"><div class="in"><h1>${titleHtml()}</h1></div></header>
+  <main>${isStandalone() ? "" : `<div class="card center inst"><strong>מומלץ: קודם להוסיף את האפליקציה למסך הבית</strong><div class="meta">כך היא נפתחת כמו אפליקציה רגילה ואפשר לקבל התראות. באייפון, אחרי ההוספה, נכנסים מהאייקון.</div><div class="row" style="margin-top:8px"><button class="btn pri sm" data-a="install">הוספה למסך הבית</button></div></div>`}
+  <div class="card center"><h2>כניסה לדיירים</h2>
   <button class="gbtn" id="gIn" type="button"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M45 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.8a10 10 0 0 1-4.4 6.6v5.5h7.1C42.7 36.8 45 31.1 45 24.5z"/><path fill="#34A853" d="M24 46c5.9 0 10.9-2 14.5-5.4l-7.1-5.5c-2 1.3-4.5 2.1-7.4 2.1-5.7 0-10.5-3.8-12.2-9H4.5v5.7A22 22 0 0 0 24 46z"/><path fill="#FBBC05" d="M11.8 28.2a13 13 0 0 1 0-8.4V14H4.5a22 22 0 0 0 0 20z"/><path fill="#EA4335" d="M24 10.8c3.2 0 6.1 1.1 8.4 3.3l6.3-6.3A22 22 0 0 0 4.5 14l7.3 5.8c1.7-5.2 6.5-9 12.2-9z"/></svg>כניסה עם Google</button>
   <div class="or">או כניסה עם קוד שנשלח למייל, בלי סיסמה</div>
   <form id="loginF"><label class="f" for="em">מייל</label><input id="em" type="email" required autocomplete="email" dir="ltr">
@@ -487,7 +495,7 @@ function renderLogin(){
   };
 }
 function renderProfileForm(){
-  $app.innerHTML = `${demoBar()}<header class="top"><div class="in"><h1>${esc(CONFIG.BUILDING_NAME)}</h1></div></header>
+  $app.innerHTML = `${demoBar()}<header class="top"><div class="in"><h1>${titleHtml()}</h1></div></header>
   <main><div class="card center"><h2>כמה פרטים לפני שמתחילים</h2>
   <form id="pf"><label class="f" for="pn">שם מלא</label><input id="pn" type="text" required value="${esc(S.me?.full_name)}">
   <label class="f" for="pa">מספר דירה</label><input id="pa" type="text" inputmode="numeric" required value="${esc(S.me?.apartment)}">
@@ -501,7 +509,7 @@ function renderProfileForm(){
   };
 }
 function renderWaiting(){
-  $app.innerHTML = `${demoBar()}<header class="top"><div class="in"><h1>${esc(CONFIG.BUILDING_NAME)}</h1></div></header>
+  $app.innerHTML = `${demoBar()}<header class="top"><div class="in"><h1>${titleHtml()}</h1></div></header>
   <main><div class="card center"><h2>ממתין לאישור הוועד</h2><p>הפרטים נשלחו. אחרי שהוועד יאשר אותך, תוכל/י להיכנס לאפליקציה.</p>
   ${S.api.demo ? `<p class="meta">בהדגמה: עברי בתפריט למעלה ל"דורית (ועד)", ובלשונית "ניהול" תופיע ההרשמה הזו לאישור.</p>` : ""}
   <div class="row"><button class="btn" data-a="recheck">בדיקה שוב</button><button class="btn" data-a="logout">יציאה</button></div></div></main>`;
@@ -816,6 +824,52 @@ function addAptSheet(){
   };
 }
 
+/* ---- הוספה למסך הבית ---- */
+let installEvt = null;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; });
+addEventListener("appinstalled", () => { installEvt = null; toast("האפליקציה נוספה למסך הבית"); });
+const installBtn = () => isStandalone() ? "" : ` <button data-a="install">הוספה למסך הבית</button>`;
+const SHARE_ICO = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5v10h14V11h-1"/></svg>';
+const DOTS_ICO = '<svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
+async function installApp(){
+  if(installEvt){
+    installEvt.prompt();
+    const r = await installEvt.userChoice.catch(() => null);
+    installEvt = null;
+    if(r?.outcome === "accepted") return;
+  }
+  const ua = navigator.userAgent;
+  const inApp = /FBAN|FBAV|Instagram|WhatsApp|Line\//i.test(ua);
+  let html;
+  if(isIOS()){
+    html = `<h2>הוספה למסך הבית באייפון</h2>
+      ${inApp || !/Safari/i.test(ua) || /CriOS|FxiOS/i.test(ua) ? `<p class="card" style="background:var(--warn-bg);border-color:transparent">צריך לפתוח את הקישור בדפדפן <strong>Safari</strong>. אם נכנסתם מוואטסאפ, לחצו על סמל המצפן או על "פתיחה ב-Safari".</p>` : ""}
+      <ol class="steps">
+        <li>לחצו על כפתור השיתוף ${SHARE_ICO} בתחתית המסך (באייפד: למעלה).</li>
+        <li>גללו למטה ובחרו <strong>"הוספה למסך הבית"</strong>.</li>
+        <li>לחצו <strong>"הוספה"</strong> בפינה העליונה.</li>
+        <li>פתחו את האפליקציה מהאייקון החדש במסך הבית, והתחברו שם.</li>
+      </ol>
+      <p class="meta">באייפון, התראות עובדות רק כשפותחים את האפליקציה מהאייקון שבמסך הבית.</p>`;
+  } else if(/Android/i.test(ua)){
+    html = `<h2>הוספה למסך הבית באנדרואיד</h2>
+      ${inApp ? `<p class="card" style="background:var(--warn-bg);border-color:transparent">צריך לפתוח את הקישור בדפדפן <strong>Chrome</strong>. בתפריט ${DOTS_ICO} בחרו "פתיחה בדפדפן".</p>` : ""}
+      <ol class="steps">
+        <li>לחצו על התפריט ${DOTS_ICO} בפינה העליונה של הדפדפן.</li>
+        <li>בחרו <strong>"הוספה למסך הבית"</strong> או <strong>"התקנת אפליקציה"</strong>.</li>
+        <li>אשרו. האייקון יופיע במסך הבית.</li>
+      </ol>`;
+  } else {
+    html = `<h2>התקנה במחשב</h2>
+      <ol class="steps">
+        <li>ב-Chrome או ב-Edge: לחצו על סמל ההתקנה בצד שורת הכתובת, או בתפריט ${DOTS_ICO} בחרו "התקנה".</li>
+        <li>אשרו. האפליקציה תיפתח בחלון משלה, ותופיע בתפריט התוכניות.</li>
+      </ol>
+      <p class="meta">אפשר גם פשוט לשמור את הכתובת במועדפים.</p>`;
+  }
+  openSheet(html);
+}
+
 /* ---- הגדרות התראות ---- */
 const b64ToU8 = b => { const p = "=".repeat((4 - b.length % 4) % 4), r = atob((b + p).replace(/-/g,"+").replace(/_/g,"/")); return Uint8Array.from(r, c => c.charCodeAt(0)); };
 const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -866,6 +920,7 @@ document.addEventListener("click", async e => {
   if(a === "logout"){ await S.api.signOut(); S.me = null; return start(); }
   if(a === "recheck") return start();
   if(a === "prefs") return prefsSheet();
+  if(a === "install") return installApp();
   if(a === "pushNudge"){ try{ localStorage.setItem("pushNudge","1"); }catch{} return prefsSheet(); }
   if(a === "nudgeX"){ try{ localStorage.setItem("pushNudge","1"); }catch{} return render(); }
   if(a === "newAnn") return newAnnSheet();
