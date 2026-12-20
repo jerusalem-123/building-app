@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>אפליקציית הבניין</title>
 <meta name="claude:search" content="אפליקציית דיירים לבניין מגורים: לוח הודעות ועד, דיווח ומעקב תקלות עם תמונות והערות, ויומן שריון חדרים משותפים עם אישור ועד. מותאמת לטלפון, בעברית, עם שלושה סוגי משתמשים: דייר, חברת ניהול וועד. דומה לאפליקציות ניהול בניין וקהילת דיירים.">
-<meta name="version" content="1.0.1">
+<meta name="version" content="1.0.2">
 <meta name="theme-color" content="#3d6b8c">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -110,7 +110,7 @@ img.ph{width:100%;max-height:340px;object-fit:contain;border-radius:12px;backgro
 {
 /* ===== הגדרות: אחרי הקמת Supabase מדביקים כאן את שני הערכים. כל עוד ריקים = מצב הדגמה ===== */
 /* מספר גרסה: מתעדכן בכל שינוי שעולה לאוויר (ראו CHANGELOG.md) */
-const APP_VERSION = "1.0.1";
+const APP_VERSION = "1.0.2";
 
 const CONFIG = {
   SUPABASE_URL: "https://nndrdijcozbviaaxxxal.supabase.co",
@@ -445,7 +445,7 @@ function shell(inner){
   <header class="top"><div class="in"><h1>${esc(CONFIG.BUILDING_NAME)}</h1>
     <div class="who">${esc(S.me.full_name)}${S.me.apartment ? ` · דירה ${esc(S.me.apartment)}` : ""}<br>${ROLE[S.me.role]}<br><button data-a="prefs">התראות</button>${S.api.demo ? "" : ` <button data-a="logout">יציאה</button>`}</div></div></header>
   <main id="main">${inner}</main>
-  <div class="ver">גרסה ${APP_VERSION}</div>
+  <div class="ver">גרסה ${APP_VERSION} · <a href="privacy.html" style="color:inherit">מדיניות פרטיות</a></div>
   <nav class="tabs">${tabs.map(([k,l]) => `<button data-a="tab" data-v="${k}" class="${S.view===k?"on":""}">${ICON[k]}${l}</button>`).join("")}</nav>`;
 }
 
@@ -467,7 +467,7 @@ function renderLogin(){
   <form id="codeF" hidden><p>שלחנו קוד כניסה אל <strong dir="ltr" id="emShow"></strong></p>
   <label class="f" for="cd">קוד</label><input id="cd" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required dir="ltr" style="font-size:24px;letter-spacing:8px;text-align:center">
   <div class="row" style="margin-top:14px"><button class="btn pri" type="submit">כניסה</button><button class="btn" type="button" id="resend">שליחה מחדש</button><button class="btn" type="button" id="chEm">מייל אחר</button></div>
-  <p class="meta">לא הגיע? כדאי לבדוק גם בתיקיית הספאם.</p></form></div><div class="ver">גרסה ${APP_VERSION}</div></main>`;
+  <p class="meta">לא הגיע? כדאי לבדוק גם בתיקיית הספאם.</p></form></div><div class="ver">גרסה ${APP_VERSION} · <a href="privacy.html" style="color:inherit">מדיניות פרטיות</a></div></main>`;
   document.getElementById("gIn").onclick = async () => { if(await run(() => S.api.signInGoogle()) && S.api.demo) start(); };
   const lf = document.getElementById("loginF"), cf = document.getElementById("codeF");
   const email = () => document.getElementById("em").value.trim();
