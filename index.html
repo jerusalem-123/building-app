@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ירושלים 123, ראשון לציון</title>
 <meta name="claude:search" content="אפליקציית דיירים לבניין מגורים: לוח הודעות ועד, דיווח ומעקב תקלות עם תמונות והערות, ויומן שריון חדרים משותפים עם אישור ועד. מותאמת לטלפון, בעברית, עם שלושה סוגי משתמשים: דייר, חברת ניהול וועד. דומה לאפליקציות ניהול בניין וקהילת דיירים.">
-<meta name="version" content="1.4.0">
+<meta name="version" content="1.6.0">
 <meta name="theme-color" content="#3d6b8c">
 <link rel="manifest" href="manifest.json?v=2">
 <link rel="apple-touch-icon" href="icon-192-v2.png">
@@ -120,7 +120,7 @@ select.lang{font-size:14px;padding:4px 6px;border-radius:8px;border:1px solid va
 {
 /* ===== הגדרות: אחרי הקמת Supabase מדביקים כאן את שני הערכים. כל עוד ריקים = מצב הדגמה ===== */
 /* מספר גרסה: מתעדכן בכל שינוי שעולה לאוויר (ראו CHANGELOG.md) */
-const APP_VERSION = "1.4.0";
+const APP_VERSION = "1.6.0";
 
 const CONFIG = {
   SUPABASE_URL: "https://nndrdijcozbviaaxxxal.supabase.co",
@@ -139,7 +139,8 @@ const TST = {open:"פתוחה", in_progress_mgmt:"בטיפול חברת הניה
 const stLabel = st => st.startsWith("in_progress") && !["management","committee"].includes(asLevel(S.me?.role)) ? "בטיפול" : (TST[st] || st);
 const stCls = st => st.startsWith("in_progress") ? "in_progress" : st;
 const TTYPE = {fault:"תקלה", cleaning:"ניקיון", request:"בקשה", other:"אחר"};
-const TCAT = {elevator:"מעלית", lighting:"תאורה", parking_gate:"שער חניון", doors:"דלתות", keypads:"קודנים", residents_room:"חדר דיירים", lobby:"לובי", sewage:"ביוב", other:"אחר"};
+/* לפי סדר א-ב, ו"אחר" בסוף */
+const TCAT = {sewage:"ביוב", doors:"דלתות", residents_room:"חדר דיירים", lobby:"לובי", elevator:"מעלית", garbage_chute:"פיר אשפה", keypads:"קודנים", parking_gate:"שער חניון", lighting:"תאורה", other:"אחר"};
 const OCC = {owner:"בעלים", tenant:"שוכר/ת"};
 const BST = {pending:"ממתין לאישור", approved:"משוריין", rejected:"נדחה", cancelled:"בוטל"};
 
@@ -314,13 +315,14 @@ function makeDemoApi(){
     async listBookings(roomId, from, to){ return out(db.bookings.filter(b=>b.room_id===roomId && b.date>=from && b.date<=to && ["pending","approved"].includes(b.status)).map(withUser)); },
     async myBookings(){ return out(db.bookings.filter(b=>b.user_id===cur).sort((a,b)=>b.date.localeCompare(a.date)).map(withUser)); },
     async pendingBookings(){ return out(db.bookings.filter(b=>b.status==="pending").sort((a,b)=>a.date.localeCompare(b.date)).map(withUser)); },
-    async requestBooking({roomId, date, note, file}){
+    async requestBooking({roomId, date, note, file, rules}){
       const room = db.rooms.find(r=>r.id===roomId);
+      if(!rules && role()!=="committee") throw new Error("צריך לאשר את תקנון השימוש בחדר");
       if(!room.resident_bookable && role()!=="committee") deny();
       if(date < todayStr()) throw new Error("אי אפשר לשריין תאריך שעבר");
       if(!file) throw new Error("צריך לצרף אסמכתת תשלום");
       if(db.bookings.some(b=>b.room_id===roomId && b.date===date && ["pending","approved"].includes(b.status))) throw new Error("התאריך הזה כבר תפוס או ממתין לאישור");
-      db.bookings.push({id:id(), room_id:roomId, user_id:cur, date, note, payment_proof_path:fileRef(file), status:"pending", created_at:new Date().toISOString()});
+      db.bookings.push({id:id(), room_id:roomId, user_id:cur, date, note, payment_proof_path:fileRef(file), status:"pending", rules_accepted_at: rules ? new Date().toISOString() : null, created_at:new Date().toISOString()});
     },
     async adminBook({roomId, date, note}){
       if(role()!=="committee") deny();
@@ -445,7 +447,7 @@ function makeSupabaseApi(sb){
     },
     async myBookings(){ return ok(await sb.from("bookings").select(B).eq("user_id", meRow.id).order("date",{ascending:false})); },
     async pendingBookings(){ return ok(await sb.from("bookings").select(B).eq("status","pending").order("date")); },
-    async requestBooking({roomId, date, note, file}){ if(!file) throw new Error("צריך לצרף אסמכתת תשלום"); const p = await upload("payment-proofs", file); ok(await sb.from("bookings").insert({room_id:roomId, user_id:meRow.id, date, note, payment_proof_path:p, status:"pending"})); },
+    async requestBooking({roomId, date, note, file, rules}){ if(!rules) throw new Error("צריך לאשר את תקנון השימוש בחדר"); if(!file) throw new Error("צריך לצרף אסמכתת תשלום"); const p = await upload("payment-proofs", file); ok(await sb.from("bookings").insert({room_id:roomId, user_id:meRow.id, date, note, payment_proof_path:p, status:"pending", rules_accepted_at:new Date().toISOString()})); },
     async adminBook({roomId, date, note}){ ok(await sb.from("bookings").insert({room_id:roomId, user_id:meRow.id, date, note, status:"approved", decided_by:meRow.id, decided_at:new Date().toISOString()})); },
     async cancelBooking(i){ ok(await sb.rpc("cancel_booking", {b_id:i})); },
     async decideBooking(i, approve){ ok(await sb.rpc("decide_booking", {b_id:i, approve})); },
@@ -766,7 +768,7 @@ async function viewRooms(){
   const myList = mine.filter(b => b.date >= t || b.status === "pending");
   return `<h2>שריון חדרים</h2>
   <div class="rooms">${S.rooms.map(r => `<button data-a="room" data-id="${r.id}" class="${r.id===S.roomId?"on":""}">${esc(r.name)}</button>`).join("")}</div>
-  ${!room?.resident_bookable ? `<p class="meta">החדר הזה מושכר ומנוהל ע"י הוועד. היומן מראה מתי הוא פנוי.</p>` : `<p class="meta">בוחרים תאריך פנוי ומצרפים אסמכתת תשלום מהבנק (חובה). השריון נכנס לתוקף אחרי אישור הוועד.</p>`}
+  ${!room?.resident_bookable ? `<p class="meta">החדר הזה מושכר ומנוהל ע"י הוועד. היומן מראה מתי הוא פנוי.</p>` : `<p class="meta">בוחרים תאריך פנוי ומצרפים אסמכתת תשלום מהבנק (חובה). השריון נכנס לתוקף אחרי אישור הוועד. <a href="rules.html" target="_blank" rel="noopener">לתקנון השימוש בחדר</a></p>`}
   <div class="mon"><button class="btn sm" data-a="mon" data-v="-1" aria-label="חודש קודם">‹ הקודם</button><strong>${monthName}</strong><button class="btn sm" data-a="mon" data-v="1" aria-label="חודש הבא">הבא ›</button></div>
   <div class="cal">${["א","ב","ג","ד","ה","ו","ש"].map(w => `<div class="wd">${w}</div>`).join("")}${cells}</div>
   <div class="legend"><span><i></i>פנוי</span><span><i style="background:var(--warn-bg)"></i>ממתין לאישור</span><span><i style="background:var(--bad-bg)"></i>משוריין</span><span><i style="box-shadow:inset 0 0 0 2px var(--accent)"></i>השריון שלי</span></div>
@@ -783,7 +785,7 @@ async function daySheet(ds){
   if(b){
     const mineB = b.user_id === S.me.id;
     const sh = openSheet(`<h2>${esc(room.name)} · ${fmtD(ds)}</h2><p><span class="badge b-${b.status}">${BST[b.status]}</span></p>
-      ${isAdmin() || mineB ? `<p>${esc(b.user?.full_name)}${b.user?.apartment ? `, דירה ${esc(b.user.apartment)}` : ""}${b.note ? `<br><span class="meta">${esc(b.note)}</span>` : ""}</p><div id="proof"></div>` : `<p class="meta">התאריך הזה לא פנוי.</p>`}
+      ${isAdmin() || mineB ? `<p>${esc(b.user?.full_name)}${b.user?.apartment ? `, דירה ${esc(b.user.apartment)}` : ""}${b.note ? `<br><span class="meta">${esc(b.note)}</span>` : ""}${b.rules_accepted_at ? `<br><span class="meta">✓ התקנון אושר ב-${fmtDT(b.rules_accepted_at)}</span>` : ""}</p><div id="proof"></div>` : `<p class="meta">התאריך הזה לא פנוי.</p>`}
       <div class="row">
       ${isAdmin() && b.status === "pending" ? `<button class="btn pri" data-a="decide" data-id="${b.id}" data-v="1">אישור</button><button class="btn bad" data-a="decide" data-id="${b.id}" data-v="0">דחייה</button>` : ""}
       ${(isAdmin() && b.status === "approved") || (mineB && b.status === "pending") ? `<button class="btn bad" data-a="cancelB" data-id="${b.id}">ביטול השריון</button>` : ""}
@@ -807,12 +809,13 @@ async function daySheet(ds){
   const sh = openSheet(`<h2>בקשת שריון</h2><p><strong>${esc(room.name)} · ${fmtD(ds)}</strong></p>
     <form id="rbF"><label class="f" for="rbn">לאיזה אירוע?</label><input id="rbn" type="text" placeholder="למשל: יום הולדת">
     <label class="f" for="rbf">צילום אסמכתת תשלום מהבנק (חובה)</label><input id="rbf" type="file" accept="image/*,.pdf" required>
+    <label class="chk"><input type="checkbox" id="rbr" required><span>קראתי ואני מאשר/ת את <a href="rules.html" target="_blank" rel="noopener">תקנון השימוש בחדר הדיירים</a></span></label>
     <p class="meta">עד לאישור הוועד התאריך יסומן "ממתין", ואף דייר אחר לא יוכל לבקש אותו.</p>
     <div class="row" style="margin-top:6px"><button class="btn pri" type="submit">שליחת בקשה</button></div></form>`);
   sh.querySelector("#rbF").onsubmit = async e => {
     e.preventDefault();
     const btn = e.submitter; btn.disabled = true;
-    const done = await run(() => S.api.requestBooking({roomId:S.roomId, date:ds, note:sh.querySelector("#rbn").value.trim(), file:sh.querySelector("#rbf").files[0]}), "הבקשה נשלחה לוועד");
+    const done = await run(() => S.api.requestBooking({roomId:S.roomId, date:ds, note:sh.querySelector("#rbn").value.trim(), file:sh.querySelector("#rbf").files[0], rules:sh.querySelector("#rbr").checked}), "הבקשה נשלחה לוועד");
     btn.disabled = false;
     if(done){ closeSheet(); render(); }
   };

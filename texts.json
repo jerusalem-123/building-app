@@ -1490,9 +1490,39 @@
       "he": "הפרטים עודכנו",
       "en": "Details updated",
       "ru": "Данные обновлены"
+    },
+    "קראתי ואני מאשר/ת את": {
+      "he": "קראתי ואני מאשר/ת את",
+      "en": "I have read and accept the",
+      "ru": "Я прочитал(а) и принимаю"
+    },
+    "תקנון השימוש בחדר הדיירים": {
+      "he": "תקנון השימוש בחדר הדיירים",
+      "en": "residents' room rules",
+      "ru": "правила пользования комнатой жильцов"
+    },
+    "לתקנון השימוש בחדר": {
+      "he": "לתקנון השימוש בחדר",
+      "en": "Room rules",
+      "ru": "Правила пользования комнатой"
+    },
+    "צריך לאשר את תקנון השימוש בחדר": {
+      "he": "צריך לאשר את תקנון השימוש בחדר",
+      "en": "You need to accept the room rules",
+      "ru": "Нужно принять правила пользования комнатой"
+    },
+    "פיר אשפה": {
+      "he": "פיר אשפה",
+      "en": "Garbage chute",
+      "ru": "Мусоропровод"
     }
   },
   "patterns": [
+    {
+      "match": "^✓ התקנון אושר ב-(.+)$",
+      "en": "✓ Rules accepted on {1}",
+      "ru": "✓ Правила приняты {1}"
+    },
     {
       "match": "^(.+) יוסר מהאפליקציה לצמיתות\\. הדיווחים שלו יישארו בלי שם, ושריונים עתידיים שלו יבוטלו\\. אפשר להירשם מחדש בעתיד\\.$",
       "en": "T{1} will be permanently removed from the app. Their reports will stay without a name, and their future bookings will be cancelled. They can sign up again later.",
