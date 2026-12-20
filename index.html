@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>אפליקציית הבניין</title>
 <meta name="claude:search" content="אפליקציית דיירים לבניין מגורים: לוח הודעות ועד, דיווח ומעקב תקלות עם תמונות והערות, ויומן שריון חדרים משותפים עם אישור ועד. מותאמת לטלפון, בעברית, עם שלושה סוגי משתמשים: דייר, חברת ניהול וועד. דומה לאפליקציות ניהול בניין וקהילת דיירים.">
-<meta name="version" content="1.0.0">
+<meta name="version" content="1.0.1">
 <meta name="theme-color" content="#3d6b8c">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -110,7 +110,7 @@ img.ph{width:100%;max-height:340px;object-fit:contain;border-radius:12px;backgro
 {
 /* ===== הגדרות: אחרי הקמת Supabase מדביקים כאן את שני הערכים. כל עוד ריקים = מצב הדגמה ===== */
 /* מספר גרסה: מתעדכן בכל שינוי שעולה לאוויר (ראו CHANGELOG.md) */
-const APP_VERSION = "1.0.0";
+const APP_VERSION = "1.0.1";
 
 const CONFIG = {
   SUPABASE_URL: "https://nndrdijcozbviaaxxxal.supabase.co",
@@ -223,7 +223,7 @@ function makeDemoApi(){
       return out(me());
     },
     async sendCode(){ },
-    async verifyCode(email, code){ if(!/^\d{6}$/.test(code)) throw new Error("הקוד צריך להיות 6 ספרות"); stage = "profile"; },
+    async verifyCode(email, code){ if(!/^\d{6,10}$/.test(code)) throw new Error("הקוד צריך להיות 6 עד 10 ספרות"); stage = "profile"; },
     async signInGoogle(){ stage = "profile"; },
     async listAnnouncements(){ return out([...db.announcements].sort((a,b)=>(!!b.pinned - !!a.pinned) || b.created_at.localeCompare(a.created_at))); },
     async setPinned(i, pinned){ if(role()!=="committee") deny(); db.announcements.find(a=>a.id===i).pinned = pinned; },
@@ -464,14 +464,14 @@ function renderLogin(){
   <div class="or">או כניסה עם קוד שנשלח למייל, בלי סיסמה</div>
   <form id="loginF"><label class="f" for="em">מייל</label><input id="em" type="email" required autocomplete="email" dir="ltr">
   <div class="row" style="margin-top:14px"><button class="btn pri" type="submit">שליחת קוד</button></div></form>
-  <form id="codeF" hidden><p>שלחנו קוד בן 6 ספרות אל <strong dir="ltr" id="emShow"></strong></p>
-  <label class="f" for="cd">קוד</label><input id="cd" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required dir="ltr" style="font-size:24px;letter-spacing:8px;text-align:center">
+  <form id="codeF" hidden><p>שלחנו קוד כניסה אל <strong dir="ltr" id="emShow"></strong></p>
+  <label class="f" for="cd">קוד</label><input id="cd" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required dir="ltr" style="font-size:24px;letter-spacing:8px;text-align:center">
   <div class="row" style="margin-top:14px"><button class="btn pri" type="submit">כניסה</button><button class="btn" type="button" id="resend">שליחה מחדש</button><button class="btn" type="button" id="chEm">מייל אחר</button></div>
   <p class="meta">לא הגיע? כדאי לבדוק גם בתיקיית הספאם.</p></form></div><div class="ver">גרסה ${APP_VERSION}</div></main>`;
   document.getElementById("gIn").onclick = async () => { if(await run(() => S.api.signInGoogle()) && S.api.demo) start(); };
   const lf = document.getElementById("loginF"), cf = document.getElementById("codeF");
   const email = () => document.getElementById("em").value.trim();
-  const send = () => run(() => S.api.sendCode(email()), S.api.demo ? "בהדגמה: הקלידי כל 6 ספרות" : "הקוד נשלח למייל");
+  const send = () => run(() => S.api.sendCode(email()), S.api.demo ? "בהדגמה: הקלידי כל קוד של 6 ספרות" : "הקוד נשלח למייל");
   lf.onsubmit = async e => {
     e.preventDefault();
     if(await send()){ lf.hidden = true; cf.hidden = false; document.getElementById("emShow").textContent = email(); document.getElementById("cd").focus(); }
