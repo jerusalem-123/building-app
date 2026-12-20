@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ירושלים 123, ראשון לציון</title>
 <meta name="claude:search" content="אפליקציית דיירים לבניין מגורים: לוח הודעות ועד, דיווח ומעקב תקלות עם תמונות והערות, ויומן שריון חדרים משותפים עם אישור ועד. מותאמת לטלפון, בעברית, עם שלושה סוגי משתמשים: דייר, חברת ניהול וועד. דומה לאפליקציות ניהול בניין וקהילת דיירים.">
-<meta name="version" content="1.3.0">
+<meta name="version" content="1.4.0">
 <meta name="theme-color" content="#3d6b8c">
 <link rel="manifest" href="manifest.json?v=2">
 <link rel="apple-touch-icon" href="icon-192-v2.png">
@@ -120,7 +120,7 @@ select.lang{font-size:14px;padding:4px 6px;border-radius:8px;border:1px solid va
 {
 /* ===== הגדרות: אחרי הקמת Supabase מדביקים כאן את שני הערכים. כל עוד ריקים = מצב הדגמה ===== */
 /* מספר גרסה: מתעדכן בכל שינוי שעולה לאוויר (ראו CHANGELOG.md) */
-const APP_VERSION = "1.3.0";
+const APP_VERSION = "1.4.0";
 
 const CONFIG = {
   SUPABASE_URL: "https://nndrdijcozbviaaxxxal.supabase.co",
@@ -332,7 +332,7 @@ function makeDemoApi(){
     async listProfiles(){ if(role()!=="committee") deny(); return out([...db.profiles].sort((a,b)=>(a.approved-b.approved) || String(a.apartment).localeCompare(String(b.apartment),"he",{numeric:true}))); },
     async updateProfile(i, patch){
       if(role()!=="committee") deny();
-      if(P(i).role === "admin") throw new Error("את מנהל המערכת אי אפשר לשנות");
+      if(P(i).role === "admin" && ("role" in patch || "approved" in patch)) throw new Error("את מנהל המערכת אי אפשר לשנות");
       if(patch.role === "admin") throw new Error("אי אפשר להגדיר מנהל מערכת מהאפליקציה");
       Object.assign(P(i), patch);
     },
@@ -849,13 +849,32 @@ const searchBox = ph => `<input type="search" class="srch" id="aq" placeholder="
 const userCard = p => p.role === "admin"
   ? `<div class="card" data-q="${esc((p.full_name||"") + " " + (p.email||""))}" style="border-color:var(--brand-txt)"><div class="row"><strong>${esc(p.full_name || "מנהל מערכת")}</strong><span class="sp"></span><span class="badge b-in_progress">מנהל מערכת</span></div>
     <div class="meta" dir="ltr" style="text-align:end">${esc(p.email || "")}</div>
-    <div class="meta">המשתמש של הוועד, עם כל ההרשאות. לא ניתן לשינוי או לחסימה.</div></div>`
+    <div class="meta">המשתמש של הוועד, עם כל ההרשאות. לא ניתן לשינוי או לחסימה.</div>
+    <div class="row" style="margin-top:8px"><button class="btn sm" data-a="editU" data-id="${esc(p.id)}">עריכה</button></div></div>`
   : `<div class="card" data-q="${esc((p.full_name||"") + " " + (p.apartment||"") + " " + (p.email||""))}"><div class="row"><strong>${esc(p.full_name || "(ללא שם)")}</strong><span class="meta">${p.apartment ? `דירה ${esc(p.apartment)}` : ""}${p.occupancy ? ` · ${OCC[p.occupancy] || ""}` : ""}</span><span class="sp"></span>${!p.approved && p.requested_role === "management" ? `<span class="badge b-in_progress">בקשה: חברת ניהול</span>` : ""}${p.approved ? "" : `<span class="badge b-pending">ממתין</span>`}</div>
     <div class="meta" dir="ltr" style="text-align:end">${esc(p.email || "")}</div>
     <div class="row" style="margin-top:8px"><select data-a="role" data-id="${esc(p.id)}" aria-label="סוג משתמש" style="width:auto">${Object.entries(ROLE).filter(([k]) => k !== "admin").map(([k,l]) => `<option value="${k}" ${p.role===k?"selected":""}>${l}</option>`).join("")}</select>
     ${p.id === S.me.id ? "" : p.approved ? `<button class="btn sm bad" data-a="appr" data-id="${esc(p.id)}" data-v="0">חסימה</button>` : `<button class="btn sm pri" data-a="appr" data-id="${esc(p.id)}" data-v="1" data-mg="${!p.approved && p.requested_role === "management" && p.role === "resident" ? 1 : 0}">אישור</button>`}
+    <button class="btn sm" data-a="editU" data-id="${esc(p.id)}">עריכה</button>
     ${p.id === S.me.id ? "" : `<span class="sp"></span><button class="btn sm bad" data-a="delU" data-id="${esc(p.id)}" data-n="${esc(p.full_name || "")}">מחיקה</button>`}</div></div>`;
 
+async function editUserSheet(uid){
+  const p = (await S.api.listProfiles()).find(x => x.id === uid);
+  if(!p) return;
+  const sh = openSheet(`<h2>עריכת פרטי משתמש</h2>${p.email ? `<p class="meta" dir="ltr">${esc(p.email)}</p>` : ""}
+    <form id="euF"><label class="f" for="eun">שם מלא</label><input id="eun" type="text" required maxlength="80" value="${esc(p.full_name || "")}">
+    ${p.role === "admin" ? "" : `<label class="f" for="eua">מספר דירה</label><input id="eua" type="text" maxlength="10" value="${esc(p.apartment || "")}">
+    <fieldset style="border:0;padding:0;margin:12px 0 0"><legend class="f" style="font-weight:500;padding:0">בעלים / שוכר</legend>
+    ${[["owner","בעלים"],["tenant","שוכר/ת"],["","לא רלוונטי"]].map(([k,l]) => `<label class="chk" style="margin:8px 0"><input type="radio" name="euo" value="${k}" ${(p.occupancy || "") === k ? "checked" : ""}>${l}</label>`).join("")}</fieldset>`}
+    <p class="meta">את כתובת המייל אי אפשר לשנות. לשינוי סוג המשתמש משתמשים ברשימה שבכרטיס.</p>
+    <div class="row" style="margin-top:6px"><button class="btn pri" type="submit">שמירה</button></div></form>`);
+  sh.querySelector("#euF").onsubmit = async e => {
+    e.preventDefault();
+    const patch = {full_name: sh.querySelector("#eun").value.trim()};
+    if(p.role !== "admin"){ patch.apartment = sh.querySelector("#eua").value.trim() || null; patch.occupancy = sh.querySelector('input[name="euo"]:checked')?.value || null; }
+    if(await run(() => S.api.updateProfile(uid, patch), "הפרטים עודכנו")){ closeSheet(); render(); }
+  };
+}
 async function viewAdmin(){
   S.aTab = S.aTab || "pending";
   const [pend, profs] = await Promise.all([S.api.pendingBookings(), S.api.listProfiles()]);
@@ -1054,6 +1073,7 @@ document.addEventListener("click", async e => {
   if(a === "aptOpen") return aptSheet(v);
   if(a === "addApt") return addAptSheet();
   if(a === "appr"){ const patch = {approved: v === "1"}; if(el.dataset.mg === "1") patch.role = "management"; if(await run(() => S.api.updateProfile(id, patch), v === "1" ? "המשתמש אושר" : "המשתמש נחסם")) render(); return; }
+  if(a === "editU") return editUserSheet(id);
   if(a === "delU"){
     if(!await confirmSheet("מחיקת משתמש", `${esc(el.dataset.n || "המשתמש")} יוסר מהאפליקציה לצמיתות. הדיווחים שלו יישארו בלי שם, ושריונים עתידיים שלו יבוטלו. אפשר להירשם מחדש בעתיד.`, "מחיקה לצמיתות")) return;
     if(await run(() => S.api.deleteUser(id), "המשתמש נמחק")) render(); return;
