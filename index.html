@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ירושלים 123, ראשון לציון</title>
 <meta name="claude:search" content="אפליקציית דיירים לבניין מגורים: לוח הודעות ועד, דיווח ומעקב תקלות עם תמונות והערות, ויומן שריון חדרים משותפים עם אישור ועד. מותאמת לטלפון, בעברית, עם שלושה סוגי משתמשים: דייר, חברת ניהול וועד. דומה לאפליקציות ניהול בניין וקהילת דיירים.">
-<meta name="version" content="1.6.0">
+<meta name="version" content="1.7.0">
 <meta name="theme-color" content="#3d6b8c">
 <link rel="manifest" href="manifest.json?v=2">
 <link rel="apple-touch-icon" href="icon-192-v2.png">
@@ -120,7 +120,7 @@ select.lang{font-size:14px;padding:4px 6px;border-radius:8px;border:1px solid va
 {
 /* ===== הגדרות: אחרי הקמת Supabase מדביקים כאן את שני הערכים. כל עוד ריקים = מצב הדגמה ===== */
 /* מספר גרסה: מתעדכן בכל שינוי שעולה לאוויר (ראו CHANGELOG.md) */
-const APP_VERSION = "1.6.0";
+const APP_VERSION = "1.7.0";
 
 const CONFIG = {
   SUPABASE_URL: "https://nndrdijcozbviaaxxxal.supabase.co",
@@ -226,7 +226,7 @@ function makeDemoApi(){
       {id:"u0", full_name:"ועד הבית", apartment:"", role:"admin", approved:true, email:"vaad@example.com"},
       {id:"u1", full_name:"דורית", apartment:"12", occupancy:"owner", role:"committee", approved:true, email:"dorit@example.com"},
       {id:"u2", full_name:"משה כהן", apartment:"5", occupancy:"owner", role:"resident", approved:true, email:"moshe@example.com"},
-      {id:"u3", full_name:"שירן – חברת הניהול", apartment:"", role:"management", approved:true, email:"office@example.com"},
+      {id:"u3", full_name:"שירן – חברת הניהול", apartment:"", role:"management", approved:true, email:"office@example.com", notify_new_tickets:true},
       {id:"u5", full_name:"נועה ברק", apartment:"27", occupancy:"tenant", role:"resident", approved:true, email:"noa@example.com"},
       {id:"u4", full_name:"רונית לוי", apartment:"31", occupancy:"tenant", role:"resident", approved:false, email:"ronit@example.com"}
     ],
@@ -366,6 +366,11 @@ function makeDemoApi(){
     pushSupported: () => false,
     async notify(kind, payload){
       let who = "";
+      if(kind === "ticket_new"){
+        const staff = db.profiles.filter(p => p.approved && p.notify_new_tickets && ["management","committee","admin"].includes(p.role) && p.id !== cur);
+        if(!staff.length) return;
+        return setTimeout(() => toast(`בהדגמה: היה נשלח מייל על התקלה החדשה אל ${staff.map(p => p.full_name).join(", ")}`), 1400);
+      }
       if(kind === "announcement") who = `כל ${db.profiles.filter(p=>p.approved).length} הדיירים המאושרים`;
       else { const t = db.tickets.find(t=>t.id===payload.ticket_id); who = P(t.reporter_id)?.full_name || "המדווח/ת"; }
       setTimeout(() => toast(`בהדגמה: הייתה נשלחת התראה (Push ומייל) אל ${who}`), 1400);
@@ -683,7 +688,7 @@ function newTicketSheet(){
     const b = e.submitter; b.disabled = true;
     const done = await run(() => S.api.addTicket({type:tt.value, category:tt.value === "fault" ? tc.value : null, location:sh.querySelector("#tl").value.trim(), description:sh.querySelector("#td").value.trim(), file:sh.querySelector("#ti").files[0]}), "הדיווח נשלח");
     b.disabled = false;
-    if(done){ closeSheet(); S.tFilter = "mine"; render(); }
+    if(done){ closeSheet(); S.tFilter = "mine"; render(); S.api.notify("ticket_new", {}); }
   };
 }
 async function ticketSheet(id){
@@ -849,17 +854,20 @@ async function infoSheet(iid){
 /* ---- ניהול (ועד) ---- */
 const aptSort = (a, b) => String(a).localeCompare(String(b), "he", {numeric:true});
 const searchBox = ph => `<input type="search" class="srch" id="aq" placeholder="${ph}" aria-label="${ph}" style="width:100%;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card)">`;
+/* "קבלת התראות על כל תקלה": רק לחברת ניהול, ועד ומנהל מערכת מאושרים */
+const allTicketsChk = p => p.approved && ["management","committee","admin"].includes(p.role)
+  ? `<label class="chk" style="margin-top:10px;font-weight:400"><input type="checkbox" data-a="ntix" data-id="${esc(p.id)}" ${p.notify_new_tickets ? "checked" : ""}>קבלת התראות במייל על כל תקלה חדשה</label>` : "";
 const userCard = p => p.role === "admin"
   ? `<div class="card" data-q="${esc((p.full_name||"") + " " + (p.email||""))}" style="border-color:var(--brand-txt)"><div class="row"><strong>${esc(p.full_name || "מנהל מערכת")}</strong><span class="sp"></span><span class="badge b-in_progress">מנהל מערכת</span></div>
     <div class="meta" dir="ltr" style="text-align:end">${esc(p.email || "")}</div>
     <div class="meta">המשתמש של הוועד, עם כל ההרשאות. לא ניתן לשינוי או לחסימה.</div>
-    <div class="row" style="margin-top:8px"><button class="btn sm" data-a="editU" data-id="${esc(p.id)}">עריכה</button></div></div>`
+    <div class="row" style="margin-top:8px"><button class="btn sm" data-a="editU" data-id="${esc(p.id)}">עריכה</button></div>${allTicketsChk(p)}</div>`
   : `<div class="card" data-q="${esc((p.full_name||"") + " " + (p.apartment||"") + " " + (p.email||""))}"><div class="row"><strong>${esc(p.full_name || "(ללא שם)")}</strong><span class="meta">${p.apartment ? `דירה ${esc(p.apartment)}` : ""}${p.occupancy ? ` · ${OCC[p.occupancy] || ""}` : ""}</span><span class="sp"></span>${!p.approved && p.requested_role === "management" ? `<span class="badge b-in_progress">בקשה: חברת ניהול</span>` : ""}${p.approved ? "" : `<span class="badge b-pending">ממתין</span>`}</div>
     <div class="meta" dir="ltr" style="text-align:end">${esc(p.email || "")}</div>
     <div class="row" style="margin-top:8px"><select data-a="role" data-id="${esc(p.id)}" aria-label="סוג משתמש" style="width:auto">${Object.entries(ROLE).filter(([k]) => k !== "admin").map(([k,l]) => `<option value="${k}" ${p.role===k?"selected":""}>${l}</option>`).join("")}</select>
     ${p.id === S.me.id ? "" : p.approved ? `<button class="btn sm bad" data-a="appr" data-id="${esc(p.id)}" data-v="0">חסימה</button>` : `<button class="btn sm pri" data-a="appr" data-id="${esc(p.id)}" data-v="1" data-mg="${!p.approved && p.requested_role === "management" && p.role === "resident" ? 1 : 0}">אישור</button>`}
     <button class="btn sm" data-a="editU" data-id="${esc(p.id)}">עריכה</button>
-    ${p.id === S.me.id ? "" : `<span class="sp"></span><button class="btn sm bad" data-a="delU" data-id="${esc(p.id)}" data-n="${esc(p.full_name || "")}">מחיקה</button>`}</div></div>`;
+    ${p.id === S.me.id ? "" : `<span class="sp"></span><button class="btn sm bad" data-a="delU" data-id="${esc(p.id)}" data-n="${esc(p.full_name || "")}">מחיקה</button>`}</div>${allTicketsChk(p)}</div>`;
 
 async function editUserSheet(uid){
   const p = (await S.api.listProfiles()).find(x => x.id === uid);
@@ -1094,6 +1102,7 @@ document.addEventListener("input", e => {
 document.addEventListener("change", async e => {
   if(e.target.id === "langSel"){ try{ localStorage.setItem("lang", e.target.value); }catch{} location.reload(); return; }
   if(e.target.id === "asUser"){ S.api.switchTo(e.target.value); S.view = "news"; return start(); }
+  if(e.target.dataset?.a === "ntix"){ await run(() => S.api.updateProfile(e.target.dataset.id, {notify_new_tickets: e.target.checked}), e.target.checked ? "יישלח מייל על כל תקלה חדשה" : "לא יישלחו מיילים על תקלות חדשות"); return; }
   if(e.target.dataset?.a === "role"){ await run(() => S.api.updateProfile(e.target.dataset.id, {role:e.target.value}), "סוג המשתמש עודכן"); }
 });
 
