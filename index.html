@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ירושלים 123, ראשון לציון</title>
-<meta name="claude:search" content="אפליקציית דיירים לבניין מגורים: לוח הודעות ועד, דיווח ומעקב תקלות עם תמונות והערות, ויומן שריון חדרים משותפים עם אישור ועד. מותאמת לטלפון, בעברית, עם שלושה סוגי משתמשים: דייר, חברת ניהול וועד. דומה לאפליקציות ניהול בניין וקהילת דיירים.">
+<meta name="claude:search" content="אפליקציית דיירים לבניין מגורים: לוח הודעות ועד, דיווח ומעקב תקלות עם תמונות והערות, ויומן השכרת חדרים משותפים עם אישור ועד. מותאמת לטלפון, בעברית, עם שלושה סוגי משתמשים: דייר, חברת ניהול וועד. דומה לאפליקציות ניהול בניין וקהילת דיירים.">
 <meta name="version" content="1.8.0">
 <meta name="theme-color" content="#3d6b8c">
 <link rel="manifest" href="manifest.json?v=2">
@@ -120,7 +120,7 @@ select.lang{font-size:14px;padding:4px 6px;border-radius:8px;border:1px solid va
 {
 /* ===== הגדרות: אחרי הקמת Supabase מדביקים כאן את שני הערכים. כל עוד ריקים = מצב הדגמה ===== */
 /* מספר גרסה: מתעדכן בכל שינוי שעולה לאוויר (ראו CHANGELOG.md) */
-const APP_VERSION = "1.8.0";
+const APP_VERSION = "1.9.0";
 
 const CONFIG = {
   SUPABASE_URL: "https://nndrdijcozbviaaxxxal.supabase.co",
@@ -142,7 +142,7 @@ const TTYPE = {fault:"תקלה", cleaning:"ניקיון", request:"בקשה", ot
 /* לפי סדר א-ב, ו"אחר" בסוף */
 const TCAT = {sewage:"ביוב", doors:"דלתות", residents_room:"חדר דיירים", lobby:"לובי", elevator:"מעלית", garbage_chute:"פיר אשפה", keypads:"קודנים", parking_gate:"שער חניון", lighting:"תאורה", other:"אחר"};
 const OCC = {owner:"בעלים", tenant:"שוכר/ת"};
-const BST = {pending:"ממתין לאישור", approved:"משוריין", rejected:"נדחה", cancelled:"בוטל"};
+const BST = {pending:"ממתין לאישור", approved:"מושכר", rejected:"נדחה", cancelled:"בוטל"};
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad = n => String(n).padStart(2,"0");
@@ -231,7 +231,7 @@ function makeDemoApi(){
       {id:"u4", full_name:"רונית לוי", apartment:"31", occupancy:"tenant", role:"resident", approved:false, email:"ronit@example.com"}
     ],
     announcements:[
-      {id:3, title:"נהלי שימוש בחדר האירועים", body:"שריון דרך האפליקציה בלבד, עם אסמכתת תשלום. יש להחזיר את החדר נקי עד 23:00.", created_at:ago(400), pinned:true},
+      {id:3, title:"נהלי שימוש בחדר האירועים", body:"השכרה דרך האפליקציה בלבד, עם אסמכתת תשלום. יש להחזיר את החדר נקי עד 23:00.", created_at:ago(400), pinned:true},
       {id:1, title:"ניקוי מאגרי המים", body:"ביום שלישי בין 9:00 ל-12:00 תהיה הפסקת מים בכל הבניין לצורך ניקוי המאגרים.", created_at:ago(5)},
       {id:2, title:"אסיפת דיירים", body:"אסיפת הדיירים השנתית תתקיים בחדר האירועים ביום חמישי הבא ב-20:00. על סדר היום: שיפוץ הלובי ותקציב 2027.", created_at:ago(50)}
     ],
@@ -303,8 +303,9 @@ function makeDemoApi(){
     async moveInfo(a, b){ if(role()!=="committee") deny(); const A = db.info.find(x=>x.id===a.id), B = db.info.find(x=>x.id===b.id); [A.sort_order, B.sort_order] = [B.sort_order, A.sort_order]; },
     async addAnnouncement(a){ if(role()!=="committee") deny(); const n = id(); db.announcements.push({id:n, ...a, created_at:new Date().toISOString()}); return n; },
     async deleteAnnouncement(i){ if(role()!=="committee") deny(); db.announcements = db.announcements.filter(a=>a.id!==i); },
-    async listTickets(){ const staff = ["management","committee"].includes(role()); return out(db.tickets.filter(t => !t.hidden || role()==="committee" || t.reporter_id===cur).map(t=>({...t, status: !staff && t.status.startsWith("in_progress") ? "in_progress" : t.status, handler: staff ? t.handler : null, ...((staff || t.reporter_id === cur) ? {reporter:{full_name:P(t.reporter_id)?.full_name, apartment:P(t.reporter_id)?.apartment}} : {reporter_id:null, reporter:null})})).sort((a,b)=>b.created_at.localeCompare(a.created_at))); },
-    async addTicket({type, category, location, description, file}){ const now = new Date().toISOString(); db.tickets.push({id:id(), reporter_id:cur, type, category, location, description, image_path:fileRef(file), status:"open", created_at:now, updated_at:now}); },
+    async listTickets(){ const staff = ["management","committee"].includes(role()); return out(db.tickets.filter(t => (!t.hidden || role()==="committee" || t.reporter_id===cur) && (!t.staff_only || staff)).map(t=>({...t, status: !staff && t.status.startsWith("in_progress") ? "in_progress" : t.status, handler: staff ? t.handler : null, ...((staff || t.reporter_id === cur) ? {reporter:{full_name:P(t.reporter_id)?.full_name, apartment:P(t.reporter_id)?.apartment}} : {reporter_id:null, reporter:null})})).sort((a,b)=>b.created_at.localeCompare(a.created_at))); },
+    async addTicket({type, category, location, description, file, staff_only}){ if(staff_only && role()!=="committee") deny(); const now = new Date().toISOString(); db.tickets.push({id:id(), reporter_id:cur, type, category, location, description, image_path:fileRef(file), status:"open", staff_only:!!staff_only, created_at:now, updated_at:now}); },
+    async editTicket(i, {type, category, location, description, staff_only}){ if(role()!=="committee") deny(); Object.assign(db.tickets.find(t=>t.id===i), {type, category: type === "fault" ? category : null, location, description, staff_only:!!staff_only, updated_at:new Date().toISOString()}); },
     async setTicketHandler(i, h){ if(!["management","committee"].includes(role())) deny(); db.tickets.find(t=>t.id===i).handler = h || null; },
     async setTicketHidden(i, hide, reason){ if(role()!=="committee") deny(); const t = db.tickets.find(t=>t.id===i); t.hidden = hide; t.hidden_reason = hide ? (reason||null) : null; },
     async setTicketStatus(i, s){ if(!["management","committee"].includes(role())) deny(); const t = db.tickets.find(t=>t.id===i); t.status = s; t.updated_at = new Date().toISOString(); },
@@ -319,7 +320,7 @@ function makeDemoApi(){
       const room = db.rooms.find(r=>r.id===roomId);
       if(!rules && role()!=="committee") throw new Error("צריך לאשר את תקנון השימוש בחדר");
       if(!room.resident_bookable && role()!=="committee") deny();
-      if(date < todayStr()) throw new Error("אי אפשר לשריין תאריך שעבר");
+      if(date < todayStr()) throw new Error("אי אפשר לבקש השכרה לתאריך שעבר");
       if(!file) throw new Error("צריך לצרף אסמכתת תשלום");
       if(db.bookings.some(b=>b.room_id===roomId && b.date===date && ["pending","approved"].includes(b.status))) throw new Error("התאריך הזה כבר תפוס או ממתין לאישור");
       db.bookings.push({id:id(), room_id:roomId, user_id:cur, date, note, payment_proof_path:fileRef(file), status:"pending", rules_accepted_at: rules ? new Date().toISOString() : null, created_at:new Date().toISOString()});
@@ -442,7 +443,8 @@ function makeSupabaseApi(sb){
     async addAnnouncement(a){ return ok(await sb.from("announcements").insert({title:a.title, body:a.body, author_id:meRow.id}).select("id").single()).id; },
     async deleteAnnouncement(i){ ok(await sb.from("announcements").delete().eq("id", i)); },
     async listTickets(){ return ok(await sb.rpc("list_tickets")).map(t => ({...t, reporter:{full_name:t.reporter_name, apartment:t.reporter_apartment}})); },
-    async addTicket({type, category, location, description, file}){ const image_path = await upload("ticket-images", file); ok(await sb.from("tickets").insert({reporter_id:meRow.id, type, category, location, description, image_path})); },
+    async addTicket({type, category, location, description, file, staff_only}){ const image_path = await upload("ticket-images", file); ok(await sb.from("tickets").insert({reporter_id:meRow.id, type, category, location, description, image_path, ...(staff_only ? {staff_only:true} : {})})); },
+    async editTicket(i, {type, category, location, description, staff_only}){ ok(await sb.rpc("edit_ticket", {tid:i, p_type:type, p_category:category || null, p_location:location, p_description:description, p_staff_only:!!staff_only})); },
     async setTicketHandler(i, handler){ ok(await sb.from("tickets").update({handler: handler || null, updated_at:new Date().toISOString()}).eq("id", i)); },
     async setTicketHidden(i, hide, reason){ ok(await sb.rpc("set_ticket_hidden", {tid:i, hide, reason: reason || null})); },
     async setTicketStatus(i, status){ ok(await sb.from("tickets").update({status, updated_at:new Date().toISOString()}).eq("id", i)); },
@@ -451,7 +453,7 @@ function makeSupabaseApi(sb){
     async fileUrl(bucket, path){ if(!path) return null; const {data, error} = await sb.storage.from(bucket).createSignedUrl(path, 3600); return error ? null : data.signedUrl; },
     async listRooms(){ return ok(await sb.from("rooms").select("*").order("id")); },
     async listBookings(roomId, from, to){
-      // ועד: שורות מלאות. דייר: רק תאריך וסטטוס, ופרטים מלאים על השריונים שלו בלבד
+      // ועד: שורות מלאות. דייר: רק תאריך וסטטוס, ופרטים מלאים על ההשכרות שלו בלבד
       if(asLevel(meRow.role) === "committee") return ok(await sb.from("bookings").select(B).eq("room_id", roomId).gte("date", from).lte("date", to).in("status", ["pending","approved"]));
       const rows = ok(await sb.rpc("room_calendar", {p_room:roomId, p_from:from, p_to:to}));
       return rows.map(r => ({...r, room_id:roomId, user_id: r.is_mine ? meRow.id : null, user: r.is_mine ? {full_name:meRow.full_name, apartment:meRow.apartment} : null}));
@@ -675,28 +677,40 @@ async function viewTickets(){
   return `<div class="row"><h2>תקלות</h2><span class="sp"></span><button class="btn acc" data-a="newTicket">דיווח חדש</button></div>
   <div class="chips">${chips.map(([k,l]) => `<button class="chip ${f===k?"on":""}" data-a="tf" data-v="${k}">${l}</button>`).join("")}</div>
   ${list.length ? list.map(t => `<div class="card click" data-a="openTicket" data-id="${t.id}" tabindex="0" role="button">
-    <div class="row"><h3 data-notr>${esc(t.location)}</h3><span class="sp"></span>${t.hidden ? `<span class="badge b-cancelled">${isAdmin() ? "מוסתר" : "הוסתר ע\"י הוועד"}</span>` : ""}<span class="badge b-${stCls(t.status)}">${stLabel(t.status)}</span></div>
+    <div class="row"><h3 data-notr>${esc(t.location)}</h3><span class="sp"></span>${t.staff_only ? `<span class="badge b-pending">פנימי</span>` : ""}${t.hidden ? `<span class="badge b-cancelled">${isAdmin() ? "מוסתר" : "הוסתר ע\"י הוועד"}</span>` : ""}<span class="badge b-${stCls(t.status)}">${stLabel(t.status)}</span></div>
     <div class="row"><span class="meta" style="color:var(--ink);font-weight:500">${tLabel(t)}</span><span class="sp"></span>${ageTxt(t)}</div>
     ${isStaff() && t.handler ? `<div class="meta">גורם מטפל: ${esc(t.handler)}</div>` : ""}
     <div data-notr>${esc(t.description.slice(0,110))}${t.description.length>110?"…":""}</div>
     <div class="meta">${t.reporter?.apartment ? `דירה ${esc(t.reporter.apartment)} · ` : ""}${fmtDT(t.created_at)}${t.image_path ? " · יש תמונה" : ""}</div></div>`).join("") : `<div class="empty">אין תקלות להצגה</div>`}`;
 }
-function newTicketSheet(){
-  const sh = openSheet(`<h2>דיווח חדש</h2><form id="tF">
+function newTicketSheet(t){
+  const ed = !!t;
+  const sh = openSheet(`<h2>${ed ? "עריכת דיווח" : "דיווח חדש"}</h2><form id="tF">
   <label class="f" for="tt">סוג דיווח</label><select id="tt" required><option value="">בחירה…</option>${Object.entries(TTYPE).map(([k,l]) => `<option value="${k}">${l}</option>`).join("")}</select>
   <div id="tcW" hidden><label class="f" for="tc">סוג התקלה</label><select id="tc"><option value="">בחירה…</option>${Object.entries(TCAT).map(([k,l]) => `<option value="${k}">${l}</option>`).join("")}</select></div>
   <label class="f" for="tl">מיקום</label><input id="tl" type="text" required placeholder="למשל: מעלית ימנית, לובי, חניון">
   <label class="f" for="td">תיאור</label><textarea id="td" required></textarea>
-  <label class="f" for="ti">תמונה (לא חובה)</label><input id="ti" type="file" accept="image/*">
-  <div class="row" style="margin-top:14px"><button class="btn pri" type="submit">שליחה</button></div></form>`);
+  ${ed ? "" : `<label class="f" for="ti">תמונה (לא חובה)</label><input id="ti" type="file" accept="image/*">`}
+  ${isAdmin() ? `<label class="chk"><input type="checkbox" id="tso">דיווח פנימי – גלוי רק לחברת הניהול ולוועד</label><div class="meta">דיירים לא יראו את הדיווח הזה.</div>` : ""}
+  <div class="row" style="margin-top:14px"><button class="btn pri" type="submit">${ed ? "שמירה" : "שליחה"}</button></div></form>`);
   const tt = sh.querySelector("#tt"), tc = sh.querySelector("#tc"), tcW = sh.querySelector("#tcW");
   tt.onchange = () => { const f = tt.value === "fault"; tcW.hidden = !f; tc.required = f; if(!f) tc.value = ""; };
+  if(ed){
+    tt.value = t.type; tc.value = t.category || ""; tt.onchange();
+    sh.querySelector("#tl").value = t.location; sh.querySelector("#td").value = t.description;
+    const so = sh.querySelector("#tso"); if(so) so.checked = !!t.staff_only;
+  }
   sh.querySelector("#tF").onsubmit = async e => {
     e.preventDefault();
     const b = e.submitter; b.disabled = true;
-    const done = await run(() => S.api.addTicket({type:tt.value, category:tt.value === "fault" ? tc.value : null, location:sh.querySelector("#tl").value.trim(), description:sh.querySelector("#td").value.trim(), file:sh.querySelector("#ti").files[0]}), "הדיווח נשלח");
+    const data = {type:tt.value, category:tt.value === "fault" ? tc.value : null, location:sh.querySelector("#tl").value.trim(), description:sh.querySelector("#td").value.trim(), staff_only:!!sh.querySelector("#tso")?.checked};
+    const done = ed
+      ? await run(() => S.api.editTicket(t.id, data), "הדיווח עודכן")
+      : await run(() => S.api.addTicket({...data, file:sh.querySelector("#ti").files[0]}), "הדיווח נשלח");
     b.disabled = false;
-    if(done){ closeSheet(); S.tFilter = "mine"; render(); S.api.notify("ticket_new", {}); }
+    if(!done) return;
+    if(ed){ render(); return ticketSheet(t.id); }
+    closeSheet(); S.tFilter = "mine"; render(); S.api.notify("ticket_new", {});
   };
 }
 async function ticketSheet(id){
@@ -710,6 +724,7 @@ async function ticketSheet(id){
   ${t.hidden ? `<div class="card" style="background:var(--bad-bg);border-color:transparent;margin-top:10px">${isAdmin()
       ? `<strong>הדיווח מוסתר.</strong> רק הוועד והמדווח רואים אותו.${t.hidden_reason ? `<div class="meta">סיבה: ${esc(t.hidden_reason)}</div>` : ""}`
       : `<strong>הדיווח הוסתר ע"י הוועד</strong> ואינו מוצג לשאר הדיירים.`}</div>` : ""}
+  ${t.staff_only ? `<div class="card" style="background:var(--warn-bg);border-color:transparent;margin-top:10px"><strong>דיווח פנימי</strong> – גלוי רק לחברת הניהול ולוועד.</div>` : ""}
   <p class="pre" data-notr>${esc(t.description)}</p><div id="timg"></div>
   <h3 style="margin-top:14px">עדכונים</h3>
   ${cm.length ? cm.map(c => `<div class="cmt"><strong>${esc(c.author?.full_name)}</strong> <span class="meta">${ROLE[c.author?.role] || ""} · ${fmtDT(c.created_at)}</span><div class="pre" data-notr>${esc(c.body)}</div></div>`).join("") : `<div class="meta">אין עדכונים עדיין</div>`}
@@ -725,7 +740,8 @@ async function ticketSheet(id){
          <label class="f" for="hr">סיבה (לא חובה, גלויה לוועד בלבד)</label><input id="hr" type="text" maxlength="200">
          <p class="meta">הדיווח והעדכונים שלו יוסתרו מכל הדיירים ומחברת הניהול. המדווח יראה שהדיווח הוסתר.</p>
          <button class="btn bad" id="hideT">הסתרה</button></details>`}
-      <div class="row" style="margin-top:10px"><button class="btn bad sm" id="delT">מחיקת הדיווח</button></div></div>` : ""}`);
+      <div class="row" style="margin-top:10px"><button class="btn sm" id="editT">עריכת פרטי הדיווח</button><button class="btn bad sm" id="delT">מחיקת הדיווח</button></div></div>` : ""}`);
+  sh.querySelector("#editT")?.addEventListener("click", () => newTicketSheet(t));
   sh.querySelector("#hideT")?.addEventListener("click", async () => { if(await run(() => S.api.setTicketHidden(id, true, sh.querySelector("#hr").value.trim()), "הדיווח הוסתר")){ closeSheet(); render(); } });
   sh.querySelector("#delT")?.addEventListener("click", async () => {
     if(!await confirmSheet("מחיקת הדיווח", "הדיווח, העדכונים והתמונה שלו יימחקו לצמיתות. אי אפשר לבטל את הפעולה.", "מחיקה לצמיתות")) return ticketSheet(id);
@@ -779,17 +795,17 @@ async function viewRooms(){
   const monthName = new Intl.DateTimeFormat(LOCALE(), {month:"long", year:"numeric"}).format(S.month);
   const canRequest = room?.resident_bookable || isAdmin();
   const myList = mine.filter(b => b.date >= t || b.status === "pending");
-  return `<h2>שריון חדרים</h2>
+  return `<h2>השכרת חדרים</h2>
   <div class="rooms">${S.rooms.map(r => `<button data-a="room" data-id="${r.id}" class="${r.id===S.roomId?"on":""}">${esc(r.name)}</button>`).join("")}</div>
-  ${!room?.resident_bookable ? `<p class="meta">${isInnerBooker() && !isAdmin() ? "יש לך הרשאה לשריין את החדר הזה. לוחצים על תאריך פנוי." : "החדר הזה מושכר ומנוהל ע\"י הוועד. היומן מראה מתי הוא פנוי."}</p>` : `<p class="meta">בוחרים תאריך פנוי ומצרפים אסמכתת תשלום מהבנק (חובה). השריון נכנס לתוקף אחרי אישור הוועד. <a href="rules.html" target="_blank" rel="noopener">לתקנון השימוש בחדר</a></p>`}
+  ${!room?.resident_bookable ? `<p class="meta">${isInnerBooker() && !isAdmin() ? "יש לך הרשאה לשכור את החדר הזה. לוחצים על תאריך פנוי." : "החדר הזה מושכר ומנוהל ע\"י הוועד. היומן מראה מתי הוא פנוי."}</p>` : `<p class="meta">בוחרים תאריך פנוי ומצרפים אסמכתת תשלום מהבנק (חובה). ההשכרה נכנסת לתוקף אחרי אישור הוועד. <a href="rules.html" target="_blank" rel="noopener">לתקנון השימוש בחדר</a></p>`}
   <div class="mon"><button class="btn sm" data-a="mon" data-v="-1" aria-label="חודש קודם">‹ הקודם</button><strong>${monthName}</strong><button class="btn sm" data-a="mon" data-v="1" aria-label="חודש הבא">הבא ›</button></div>
   <div class="cal">${["א","ב","ג","ד","ה","ו","ש"].map(w => `<div class="wd">${w}</div>`).join("")}${cells}</div>
-  <div class="legend"><span><i></i>פנוי</span><span><i style="background:var(--warn-bg)"></i>ממתין לאישור</span><span><i style="background:var(--bad-bg)"></i>משוריין</span><span><i style="box-shadow:inset 0 0 0 2px var(--accent)"></i>השריון שלי</span></div>
+  <div class="legend"><span><i></i>פנוי</span><span><i style="background:var(--warn-bg)"></i>ממתין לאישור</span><span><i style="background:var(--bad-bg)"></i>מושכר</span><span><i style="box-shadow:inset 0 0 0 2px var(--accent)"></i>ההשכרה שלי</span></div>
   ${canRequest ? "" : ""}
-  <h3>השריונים שלי</h3>
+  <h3>ההשכרות שלי</h3>
   ${myList.length ? myList.map(b => `<div class="card"><div class="row"><strong>${esc(b.room?.name)} · ${fmtD(b.date)}</strong><span class="sp"></span><span class="badge b-${b.status}">${BST[b.status]}</span></div>
     ${b.note ? `<div class="meta">${esc(b.note)}</div>` : ""}
-    ${b.status === "pending" ? `<div class="row" style="margin-top:8px"><button class="btn sm bad" data-a="cancelB" data-id="${b.id}">ביטול הבקשה</button></div>` : ""}</div>`).join("") : `<div class="meta">אין שריונים קרובים</div>`}`;
+    ${b.status === "pending" ? `<div class="row" style="margin-top:8px"><button class="btn sm bad" data-a="cancelB" data-id="${b.id}">ביטול הבקשה</button></div>` : ""}</div>`).join("") : `<div class="meta">אין השכרות קרובות</div>`}`;
 }
 async function daySheet(ds){
   if(ds < todayStr()) return;
@@ -801,7 +817,7 @@ async function daySheet(ds){
       ${isAdmin() || mineB ? `<p>${esc(b.user?.full_name)}${b.user?.apartment ? `, דירה ${esc(b.user.apartment)}` : ""}${b.note ? `<br><span class="meta">${esc(b.note)}</span>` : ""}${b.rules_accepted_at ? `<br><span class="meta">✓ התקנון אושר ב-${fmtDT(b.rules_accepted_at)}</span>` : ""}</p><div id="proof"></div>` : `<p class="meta">התאריך הזה לא פנוי.</p>`}
       <div class="row">
       ${isAdmin() && b.status === "pending" ? `<button class="btn pri" data-a="decide" data-id="${b.id}" data-v="1">אישור</button><button class="btn bad" data-a="decide" data-id="${b.id}" data-v="0">דחייה</button>` : ""}
-      ${(isAdmin() && b.status === "approved") || (mineB && b.status === "pending") || (mineB && !room.resident_bookable && isInnerBooker()) ? `<button class="btn bad" data-a="cancelB" data-id="${b.id}">ביטול השריון</button>` : ""}
+      ${(isAdmin() && b.status === "approved") || (mineB && b.status === "pending") || (mineB && !room.resident_bookable && isInnerBooker()) ? `<button class="btn bad" data-a="cancelB" data-id="${b.id}">ביטול ההשכרה</button>` : ""}
       </div>`);
     if((isAdmin() || mineB) && b.payment_proof_path){
       const u = await S.api.fileUrl("payment-proofs", b.payment_proof_path);
@@ -812,21 +828,21 @@ async function daySheet(ds){
     return;
   }
   if(isAdmin()){
-    const sh = openSheet(`<h2>${esc(room.name)} · ${fmtD(ds)}</h2><p class="meta">כחבר/ת ועד אפשר לשריין ישירות, בלי אישור.</p>
+    const sh = openSheet(`<h2>${esc(room.name)} · ${fmtD(ds)}</h2><p class="meta">כחבר/ת ועד אפשר לשכור ישירות, בלי אישור.</p>
       <form id="abF"><label class="f" for="abn">למי / למה</label><input id="abn" type="text" placeholder="למשל: השכרה קבועה, אסיפת דיירים">
-      <div class="row" style="margin-top:14px"><button class="btn pri" type="submit">שריון</button></div></form>`);
-    sh.querySelector("#abF").onsubmit = async e => { e.preventDefault(); if(await run(() => S.api.adminBook({roomId:S.roomId, date:ds, note:sh.querySelector("#abn").value.trim()}), "החדר שוריין")){ closeSheet(); render(); } };
+      <div class="row" style="margin-top:14px"><button class="btn pri" type="submit">השכרה</button></div></form>`);
+    sh.querySelector("#abF").onsubmit = async e => { e.preventDefault(); if(await run(() => S.api.adminBook({roomId:S.roomId, date:ds, note:sh.querySelector("#abn").value.trim()}), "החדר הושכר")){ closeSheet(); render(); } };
     return;
   }
   if(!room.resident_bookable){
     if(!isInnerBooker()) return;   // דיירים בלי הרשאה רק רואים את היומן
-    const sh = openSheet(`<h2>${esc(room.name)} · ${fmtD(ds)}</h2><p class="meta">יש לך הרשאה לשריין את החדר הזה ישירות, בלי אישור.</p>
+    const sh = openSheet(`<h2>${esc(room.name)} · ${fmtD(ds)}</h2><p class="meta">יש לך הרשאה לשכור את החדר הזה ישירות, בלי אישור.</p>
       <form id="ibF"><label class="f" for="ibn">הערה (לא חובה)</label><input id="ibn" type="text" maxlength="300">
-      <div class="row" style="margin-top:14px"><button class="btn pri" type="submit">שריון</button></div></form>`);
-    sh.querySelector("#ibF").onsubmit = async e => { e.preventDefault(); if(await run(() => S.api.innerBook({roomId:S.roomId, date:ds, note:sh.querySelector("#ibn").value.trim()}), "החדר שוריין")){ closeSheet(); render(); } };
+      <div class="row" style="margin-top:14px"><button class="btn pri" type="submit">השכרה</button></div></form>`);
+    sh.querySelector("#ibF").onsubmit = async e => { e.preventDefault(); if(await run(() => S.api.innerBook({roomId:S.roomId, date:ds, note:sh.querySelector("#ibn").value.trim()}), "החדר הושכר")){ closeSheet(); render(); } };
     return;
   }
-  const sh = openSheet(`<h2>בקשת שריון</h2><p><strong>${esc(room.name)} · ${fmtD(ds)}</strong></p>
+  const sh = openSheet(`<h2>בקשת השכרה</h2><p><strong>${esc(room.name)} · ${fmtD(ds)}</strong></p>
     <form id="rbF"><label class="f" for="rbn">לאיזה אירוע?</label><input id="rbn" type="text" placeholder="למשל: יום הולדת">
     <label class="f" for="rbf">צילום אסמכתת תשלום מהבנק (חובה)</label><input id="rbf" type="file" accept="image/*,.pdf" required>
     <label class="chk"><input type="checkbox" id="rbr" required><span>קראתי ואני מאשר/ת את <a href="rules.html" target="_blank" rel="noopener">תקנון השימוש בחדר הדיירים</a></span></label>
@@ -869,22 +885,25 @@ async function infoSheet(iid){
 /* ---- ניהול (ועד) ---- */
 const aptSort = (a, b) => String(a).localeCompare(String(b), "he", {numeric:true});
 const searchBox = ph => `<input type="search" class="srch" id="aq" placeholder="${ph}" aria-label="${ph}" style="width:100%;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card)">`;
-/* "קבלת התראות על כל תקלה": רק לחברת ניהול, ועד ומנהל מערכת מאושרים */
-const innerChk = p => p.approved && !["committee","admin"].includes(p.role)
-  ? `<label class="chk" style="margin-top:10px;font-weight:400"><input type="checkbox" data-a="inner" data-id="${esc(p.id)}" ${p.inner_room_booker ? "checked" : ""}>הרשאה לשריון החדר הפנימי</label>` : "";
-const allTicketsChk = p => p.approved && ["management","committee","admin"].includes(p.role)
-  ? `<label class="chk" style="margin-top:10px;font-weight:400"><input type="checkbox" data-a="ntix" data-id="${esc(p.id)}" ${p.notify_new_tickets ? "checked" : ""}>קבלת התראות במייל על כל תקלה חדשה</label>` : "";
+/* "קבלת התראות על כל תקלה": רק לחברת ניהול, ועד ומנהל מערכת מאושרים. "השכרת החדר הפנימי": רק לדיירים / חברת ניהול מאושרים */
+const canNtix = p => p.approved && ["management","committee","admin"].includes(p.role);
+const canInner = p => p.approved && !["committee","admin"].includes(p.role);
+/* בכרטיס המשתמש – קריאה בלבד; השינוי נעשה בטופס העריכה */
+const permLine = p => {
+  const items = [canNtix(p) && p.notify_new_tickets ? "מקבל/ת מייל על כל תקלה חדשה" : "", canInner(p) && p.inner_room_booker ? "הרשאה להשכרת החדר הפנימי" : ""].filter(Boolean);
+  return items.length ? `<div class="meta" style="margin-top:8px">${items.map(x => `✓ ${x}`).join(" · ")}</div>` : "";
+};
 const userCard = p => p.role === "admin"
   ? `<div class="card" data-q="${esc((p.full_name||"") + " " + (p.email||""))}" style="border-color:var(--brand-txt)"><div class="row"><strong>${esc(p.full_name || "מנהל מערכת")}</strong><span class="sp"></span><span class="badge b-in_progress">מנהל מערכת</span></div>
     <div class="meta" dir="ltr" style="text-align:end">${esc(p.email || "")}</div>
     <div class="meta">המשתמש של הוועד, עם כל ההרשאות. לא ניתן לשינוי או לחסימה.</div>
-    <div class="row" style="margin-top:8px"><button class="btn sm" data-a="editU" data-id="${esc(p.id)}">עריכה</button></div>${allTicketsChk(p)}</div>`
+    ${permLine(p)}<div class="row" style="margin-top:8px"><button class="btn sm" data-a="editU" data-id="${esc(p.id)}">עריכה</button></div></div>`
   : `<div class="card" data-q="${esc((p.full_name||"") + " " + (p.apartment||"") + " " + (p.email||""))}"><div class="row"><strong>${esc(p.full_name || "(ללא שם)")}</strong><span class="meta">${p.apartment ? `דירה ${esc(p.apartment)}` : ""}${p.occupancy ? ` · ${OCC[p.occupancy] || ""}` : ""}</span><span class="sp"></span>${!p.approved && p.requested_role === "management" ? `<span class="badge b-in_progress">בקשה: חברת ניהול</span>` : ""}${p.approved ? "" : `<span class="badge b-pending">ממתין</span>`}</div>
-    <div class="meta" dir="ltr" style="text-align:end">${esc(p.email || "")}</div>
+    <div class="meta" dir="ltr" style="text-align:end">${esc(p.email || "")}</div>${permLine(p)}
     <div class="row" style="margin-top:8px"><select data-a="role" data-id="${esc(p.id)}" aria-label="סוג משתמש" style="width:auto">${Object.entries(ROLE).filter(([k]) => k !== "admin").map(([k,l]) => `<option value="${k}" ${p.role===k?"selected":""}>${l}</option>`).join("")}</select>
     ${p.id === S.me.id ? "" : p.approved ? `<button class="btn sm bad" data-a="appr" data-id="${esc(p.id)}" data-v="0">חסימה</button>` : `<button class="btn sm pri" data-a="appr" data-id="${esc(p.id)}" data-v="1" data-mg="${!p.approved && p.requested_role === "management" && p.role === "resident" ? 1 : 0}">אישור</button>`}
     <button class="btn sm" data-a="editU" data-id="${esc(p.id)}">עריכה</button>
-    ${p.id === S.me.id ? "" : `<span class="sp"></span><button class="btn sm bad" data-a="delU" data-id="${esc(p.id)}" data-n="${esc(p.full_name || "")}">מחיקה</button>`}</div>${allTicketsChk(p)}${innerChk(p)}</div>`;
+    ${p.id === S.me.id ? "" : `<span class="sp"></span><button class="btn sm bad" data-a="delU" data-id="${esc(p.id)}" data-n="${esc(p.full_name || "")}">מחיקה</button>`}</div></div>`;
 
 async function editUserSheet(uid){
   const p = (await S.api.listProfiles()).find(x => x.id === uid);
@@ -894,26 +913,34 @@ async function editUserSheet(uid){
     ${p.role === "admin" ? "" : `<label class="f" for="eua">מספר דירה</label><input id="eua" type="text" maxlength="10" value="${esc(p.apartment || "")}">
     <fieldset style="border:0;padding:0;margin:12px 0 0"><legend class="f" style="font-weight:500;padding:0">בעלים / שוכר</legend>
     ${[["owner","בעלים"],["tenant","שוכר/ת"],["","לא רלוונטי"]].map(([k,l]) => `<label class="chk" style="margin:8px 0"><input type="radio" name="euo" value="${k}" ${(p.occupancy || "") === k ? "checked" : ""}>${l}</label>`).join("")}</fieldset>`}
+    ${canNtix(p) || canInner(p) ? `<div class="f" style="font-weight:500;margin-top:14px">הרשאות והתראות</div>` : ""}
+    ${canNtix(p) ? `<label class="chk" style="margin:8px 0;font-weight:400"><input type="checkbox" id="euN" ${p.notify_new_tickets ? "checked" : ""}>קבלת התראות במייל על כל תקלה חדשה</label>` : ""}
+    ${canInner(p) ? `<label class="chk" style="margin:8px 0;font-weight:400"><input type="checkbox" id="euI" ${p.inner_room_booker ? "checked" : ""}>הרשאה להשכרת החדר הפנימי</label>` : ""}
     <p class="meta">את כתובת המייל אי אפשר לשנות. לשינוי סוג המשתמש משתמשים ברשימה שבכרטיס.</p>
     <div class="row" style="margin-top:6px"><button class="btn pri" type="submit">שמירה</button></div></form>`);
   sh.querySelector("#euF").onsubmit = async e => {
     e.preventDefault();
     const patch = {full_name: sh.querySelector("#eun").value.trim()};
     if(p.role !== "admin"){ patch.apartment = sh.querySelector("#eua").value.trim() || null; patch.occupancy = sh.querySelector('input[name="euo"]:checked')?.value || null; }
+    const n = sh.querySelector("#euN"), i = sh.querySelector("#euI");
+    if(n && n.checked !== !!p.notify_new_tickets) patch.notify_new_tickets = n.checked;
+    if(i && i.checked !== !!p.inner_room_booker) patch.inner_room_booker = i.checked;
     if(await run(() => S.api.updateProfile(uid, patch), "הפרטים עודכנו")){ closeSheet(); render(); }
   };
 }
 async function viewAdmin(){
   S.aTab = S.aTab || "pending";
-  const [pend, profs] = await Promise.all([S.api.pendingBookings(), S.api.listProfiles()]);
+  const [pend, profs, d] = await Promise.all([S.api.pendingBookings(), S.api.listProfiles(), S.api.listAptData()]);
+  const nums = [...new Set([...d.apartments.map(a => a.number), ...d.profiles.filter(p => p.apartment).map(p => p.apartment)])].sort(aptSort);
+  const nActive = profs.filter(p => p.approved).length;
   const waiting = profs.filter(p => !p.approved);
   const nPend = pend.length + waiting.length;
-  const tabs = [["pending", `ממתין לאישור${nPend ? `<span class="cnt">${nPend}</span>` : ""}`], ["users","משתמשים"], ["apts","דירות"]];
+  const tabs = [["pending", `ממתין לאישור${nPend ? `<span class="cnt">${nPend}</span>` : ""}`], ["users",`משתמשים (${nActive})`], ["apts",`דירות (${nums.length})`]];
   let body = "";
   if(S.aTab === "pending"){
     body = `<div class="sec">הרשמות חדשות</div>
     ${waiting.length ? waiting.map(userCard).join("") : `<div class="meta">אין הרשמות שממתינות</div>`}
-    <div class="sec">בקשות שריון חדר</div>
+    <div class="sec">בקשות השכרת חדר</div>
     ${pend.length ? pend.map(b => `<div class="card click" data-a="pendOpen" data-id="${b.room_id}" data-d="${esc(b.date)}" tabindex="0" role="button">
       <div class="row"><strong>${esc(b.room?.name)} · ${fmtD(b.date)}</strong><span class="sp"></span><span class="badge b-pending">ממתין</span></div>
       <div class="meta">${esc(b.user?.full_name)}${b.user?.apartment ? `, דירה ${esc(b.user.apartment)}` : ""}${b.note ? ` · ${esc(b.note)}` : ""}${b.payment_proof_path ? " · צורפה אסמכתה" : ""}</div></div>`).join("") : `<div class="meta">אין בקשות שממתינות</div>`}`;
@@ -921,8 +948,6 @@ async function viewAdmin(){
     const approved = profs.filter(p => p.approved).sort((a,b) => (b.role === "admin") - (a.role === "admin") || aptSort(a.apartment||"", b.apartment||""));
     body = `${searchBox("חיפוש לפי שם, דירה או מייל")}<div class="meta" style="margin-bottom:8px">${approved.length} משתמשים מאושרים</div>${approved.map(userCard).join("")}`;
   } else {
-    const d = await S.api.listAptData();
-    const nums = [...new Set([...d.apartments.map(a => a.number), ...d.profiles.filter(p => p.apartment).map(p => p.apartment)])].sort(aptSort);
     body = `<div class="row" style="margin-bottom:10px">${searchBox("חיפוש דירה או שם").replace('style="width:100%', 'style="flex:1;margin:0;width:100%')}<button class="btn pri" data-a="addApt">הוספת דירה</button></div>
     <div class="apts">${nums.map(n => {
       const us = d.profiles.filter(p => p.apartment === n && p.approved);
@@ -1095,7 +1120,7 @@ document.addEventListener("click", async e => {
   if(a === "mon"){ S.month = new Date(S.month.getFullYear(), S.month.getMonth() + (+v), 1); return render(); }
   if(a === "day") return daySheet(el.dataset.d);
   if(a === "pendOpen"){ S.roomId = +id; return daySheet(el.dataset.d); }
-  if(a === "decide"){ if(await run(() => S.api.decideBooking(+id, v === "1"), v === "1" ? "השריון אושר" : "הבקשה נדחתה")){ closeSheet(); render(); } return; }
+  if(a === "decide"){ if(await run(() => S.api.decideBooking(+id, v === "1"), v === "1" ? "ההשכרה אושרה" : "הבקשה נדחתה")){ closeSheet(); render(); } return; }
   if(a === "cancelB"){ if(await run(() => S.api.cancelBooking(+id), "בוטל")){ closeSheet(); render(); } return; }
   if(a === "atab"){ S.aTab = v; return render(); }
   if(a === "aptOpen") return aptSheet(v);
@@ -1103,7 +1128,7 @@ document.addEventListener("click", async e => {
   if(a === "appr"){ const patch = {approved: v === "1"}; if(el.dataset.mg === "1") patch.role = "management"; if(await run(() => S.api.updateProfile(id, patch), v === "1" ? "המשתמש אושר" : "המשתמש נחסם")) render(); return; }
   if(a === "editU") return editUserSheet(id);
   if(a === "delU"){
-    if(!await confirmSheet("מחיקת משתמש", `${esc(el.dataset.n || "המשתמש")} יוסר מהאפליקציה לצמיתות. הדיווחים שלו יישארו בלי שם, ושריונים עתידיים שלו יבוטלו. אפשר להירשם מחדש בעתיד.`, "מחיקה לצמיתות")) return;
+    if(!await confirmSheet("מחיקת משתמש", `${esc(el.dataset.n || "המשתמש")} יוסר מהאפליקציה לצמיתות. הדיווחים שלו יישארו בלי שם, והשכרות עתידיות שלו יבוטלו. אפשר להירשם מחדש בעתיד.`, "מחיקה לצמיתות")) return;
     if(await run(() => S.api.deleteUser(id), "המשתמש נמחק")) render(); return;
   }
 });
@@ -1119,8 +1144,6 @@ document.addEventListener("input", e => {
 document.addEventListener("change", async e => {
   if(e.target.id === "langSel"){ try{ localStorage.setItem("lang", e.target.value); }catch{} location.reload(); return; }
   if(e.target.id === "asUser"){ S.api.switchTo(e.target.value); S.view = "news"; return start(); }
-  if(e.target.dataset?.a === "inner"){ await run(() => S.api.updateProfile(e.target.dataset.id, {inner_room_booker: e.target.checked}), e.target.checked ? "ניתנה הרשאה לשריון החדר הפנימי" : "ההרשאה לשריון החדר הפנימי בוטלה"); return; }
-  if(e.target.dataset?.a === "ntix"){ await run(() => S.api.updateProfile(e.target.dataset.id, {notify_new_tickets: e.target.checked}), e.target.checked ? "יישלח מייל על כל תקלה חדשה" : "לא יישלחו מיילים על תקלות חדשות"); return; }
   if(e.target.dataset?.a === "role"){ await run(() => S.api.updateProfile(e.target.dataset.id, {role:e.target.value}), "סוג המשתמש עודכן"); }
 });
 
