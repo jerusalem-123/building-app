@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ירושלים 123, ראשון לציון</title>
 <meta name="claude:search" content="אפליקציית דיירים לבניין מגורים: לוח הודעות ועד, דיווח ומעקב תקלות עם תמונות והערות, ויומן שריון חדרים משותפים עם אישור ועד. מותאמת לטלפון, בעברית, עם שלושה סוגי משתמשים: דייר, חברת ניהול וועד. דומה לאפליקציות ניהול בניין וקהילת דיירים.">
-<meta name="version" content="1.7.0">
+<meta name="version" content="1.8.0">
 <meta name="theme-color" content="#3d6b8c">
 <link rel="manifest" href="manifest.json?v=2">
 <link rel="apple-touch-icon" href="icon-192-v2.png">
@@ -120,7 +120,7 @@ select.lang{font-size:14px;padding:4px 6px;border-radius:8px;border:1px solid va
 {
 /* ===== הגדרות: אחרי הקמת Supabase מדביקים כאן את שני הערכים. כל עוד ריקים = מצב הדגמה ===== */
 /* מספר גרסה: מתעדכן בכל שינוי שעולה לאוויר (ראו CHANGELOG.md) */
-const APP_VERSION = "1.7.0";
+const APP_VERSION = "1.8.0";
 
 const CONFIG = {
   SUPABASE_URL: "https://nndrdijcozbviaaxxxal.supabase.co",
@@ -324,12 +324,18 @@ function makeDemoApi(){
       if(db.bookings.some(b=>b.room_id===roomId && b.date===date && ["pending","approved"].includes(b.status))) throw new Error("התאריך הזה כבר תפוס או ממתין לאישור");
       db.bookings.push({id:id(), room_id:roomId, user_id:cur, date, note, payment_proof_path:fileRef(file), status:"pending", rules_accepted_at: rules ? new Date().toISOString() : null, created_at:new Date().toISOString()});
     },
+    async innerBook({roomId, date, note}){
+      const room = db.rooms.find(r=>r.id===roomId);
+      if(room.resident_bookable || !me().inner_room_booker) deny();
+      if(db.bookings.some(b=>b.room_id===roomId && b.date===date && ["pending","approved"].includes(b.status))) throw new Error("התאריך הזה כבר תפוס או ממתין לאישור");
+      db.bookings.push({id:id(), room_id:roomId, user_id:cur, date, note, payment_proof_path:null, status:"approved", created_at:new Date().toISOString()});
+    },
     async adminBook({roomId, date, note}){
       if(role()!=="committee") deny();
       if(db.bookings.some(b=>b.room_id===roomId && b.date===date && ["pending","approved"].includes(b.status))) throw new Error("התאריך הזה כבר תפוס או ממתין לאישור");
       db.bookings.push({id:id(), room_id:roomId, user_id:cur, date, note, payment_proof_path:null, status:"approved", created_at:new Date().toISOString()});
     },
-    async cancelBooking(i){ const b = db.bookings.find(b=>b.id===i); if(!(role()==="committee" || (b.user_id===cur && b.status==="pending"))) deny(); b.status = "cancelled"; },
+    async cancelBooking(i){ const b = db.bookings.find(b=>b.id===i); const restricted = !db.rooms.find(r=>r.id===b.room_id)?.resident_bookable; if(!(role()==="committee" || (b.user_id===cur && b.status==="pending") || (b.user_id===cur && restricted && me().inner_room_booker))) deny(); b.status = "cancelled"; },
     async decideBooking(i, ok){ if(role()!=="committee") deny(); const b = db.bookings.find(b=>b.id===i); if(b.status==="pending") b.status = ok ? "approved" : "rejected"; },
     async listProfiles(){ if(role()!=="committee") deny(); return out([...db.profiles].sort((a,b)=>(a.approved-b.approved) || String(a.apartment).localeCompare(String(b.apartment),"he",{numeric:true}))); },
     async updateProfile(i, patch){
@@ -453,6 +459,7 @@ function makeSupabaseApi(sb){
     async myBookings(){ return ok(await sb.from("bookings").select(B).eq("user_id", meRow.id).order("date",{ascending:false})); },
     async pendingBookings(){ return ok(await sb.from("bookings").select(B).eq("status","pending").order("date")); },
     async requestBooking({roomId, date, note, file, rules}){ if(!rules) throw new Error("צריך לאשר את תקנון השימוש בחדר"); if(!file) throw new Error("צריך לצרף אסמכתת תשלום"); const p = await upload("payment-proofs", file); ok(await sb.from("bookings").insert({room_id:roomId, user_id:meRow.id, date, note, payment_proof_path:p, status:"pending", rules_accepted_at:new Date().toISOString()})); },
+    async innerBook({roomId, date, note}){ ok(await sb.from("bookings").insert({room_id:roomId, user_id:meRow.id, date, note, status:"approved"})); },
     async adminBook({roomId, date, note}){ ok(await sb.from("bookings").insert({room_id:roomId, user_id:meRow.id, date, note, status:"approved", decided_by:meRow.id, decided_at:new Date().toISOString()})); },
     async cancelBooking(i){ ok(await sb.rpc("cancel_booking", {b_id:i})); },
     async decideBooking(i, approve){ ok(await sb.rpc("decide_booking", {b_id:i, approve})); },
@@ -485,6 +492,7 @@ const S = { api:null, me:null, view:"news", tFilter:"open", roomId:null, month:n
 const $app = document.getElementById("app");
 const isStaff = () => ["management","committee"].includes(asLevel(S.me?.role));
 const isAdmin = () => asLevel(S.me?.role) === "committee";
+const isInnerBooker = () => !!S.me?.inner_room_booker && !!S.me?.approved;
 
 function toast(m){ const t = document.createElement("div"); t.className = "toast"; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
 async function run(fn, okMsg){ try { await fn(); if(okMsg) toast(okMsg); return true; } catch(e){ toast(e.message || "משהו השתבש"); return false; } }
@@ -773,7 +781,7 @@ async function viewRooms(){
   const myList = mine.filter(b => b.date >= t || b.status === "pending");
   return `<h2>שריון חדרים</h2>
   <div class="rooms">${S.rooms.map(r => `<button data-a="room" data-id="${r.id}" class="${r.id===S.roomId?"on":""}">${esc(r.name)}</button>`).join("")}</div>
-  ${!room?.resident_bookable ? `<p class="meta">החדר הזה מושכר ומנוהל ע"י הוועד. היומן מראה מתי הוא פנוי.</p>` : `<p class="meta">בוחרים תאריך פנוי ומצרפים אסמכתת תשלום מהבנק (חובה). השריון נכנס לתוקף אחרי אישור הוועד. <a href="rules.html" target="_blank" rel="noopener">לתקנון השימוש בחדר</a></p>`}
+  ${!room?.resident_bookable ? `<p class="meta">${isInnerBooker() && !isAdmin() ? "יש לך הרשאה לשריין את החדר הזה. לוחצים על תאריך פנוי." : "החדר הזה מושכר ומנוהל ע\"י הוועד. היומן מראה מתי הוא פנוי."}</p>` : `<p class="meta">בוחרים תאריך פנוי ומצרפים אסמכתת תשלום מהבנק (חובה). השריון נכנס לתוקף אחרי אישור הוועד. <a href="rules.html" target="_blank" rel="noopener">לתקנון השימוש בחדר</a></p>`}
   <div class="mon"><button class="btn sm" data-a="mon" data-v="-1" aria-label="חודש קודם">‹ הקודם</button><strong>${monthName}</strong><button class="btn sm" data-a="mon" data-v="1" aria-label="חודש הבא">הבא ›</button></div>
   <div class="cal">${["א","ב","ג","ד","ה","ו","ש"].map(w => `<div class="wd">${w}</div>`).join("")}${cells}</div>
   <div class="legend"><span><i></i>פנוי</span><span><i style="background:var(--warn-bg)"></i>ממתין לאישור</span><span><i style="background:var(--bad-bg)"></i>משוריין</span><span><i style="box-shadow:inset 0 0 0 2px var(--accent)"></i>השריון שלי</span></div>
@@ -793,14 +801,14 @@ async function daySheet(ds){
       ${isAdmin() || mineB ? `<p>${esc(b.user?.full_name)}${b.user?.apartment ? `, דירה ${esc(b.user.apartment)}` : ""}${b.note ? `<br><span class="meta">${esc(b.note)}</span>` : ""}${b.rules_accepted_at ? `<br><span class="meta">✓ התקנון אושר ב-${fmtDT(b.rules_accepted_at)}</span>` : ""}</p><div id="proof"></div>` : `<p class="meta">התאריך הזה לא פנוי.</p>`}
       <div class="row">
       ${isAdmin() && b.status === "pending" ? `<button class="btn pri" data-a="decide" data-id="${b.id}" data-v="1">אישור</button><button class="btn bad" data-a="decide" data-id="${b.id}" data-v="0">דחייה</button>` : ""}
-      ${(isAdmin() && b.status === "approved") || (mineB && b.status === "pending") ? `<button class="btn bad" data-a="cancelB" data-id="${b.id}">ביטול השריון</button>` : ""}
+      ${(isAdmin() && b.status === "approved") || (mineB && b.status === "pending") || (mineB && !room.resident_bookable && isInnerBooker()) ? `<button class="btn bad" data-a="cancelB" data-id="${b.id}">ביטול השריון</button>` : ""}
       </div>`);
     if((isAdmin() || mineB) && b.payment_proof_path){
       const u = await S.api.fileUrl("payment-proofs", b.payment_proof_path);
       if(u) sh.querySelector("#proof").innerHTML = /\.pdf$/i.test(b.payment_proof_path)
         ? `<p><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">פתיחת אסמכתת התשלום (PDF)</a></p>`
         : `<div class="meta">אסמכתת תשלום:</div><img class="ph" alt="אסמכתת תשלום" src="${esc(u)}">`;
-    } else if(isAdmin() || mineB){ sh.querySelector("#proof").innerHTML = `<p class="meta">לא צורפה אסמכתת תשלום.</p>`; }
+    } else if((isAdmin() || mineB) && room.resident_bookable){ sh.querySelector("#proof").innerHTML = `<p class="meta">לא צורפה אסמכתת תשלום.</p>`; }
     return;
   }
   if(isAdmin()){
@@ -810,7 +818,14 @@ async function daySheet(ds){
     sh.querySelector("#abF").onsubmit = async e => { e.preventDefault(); if(await run(() => S.api.adminBook({roomId:S.roomId, date:ds, note:sh.querySelector("#abn").value.trim()}), "החדר שוריין")){ closeSheet(); render(); } };
     return;
   }
-  if(!room.resident_bookable){ openSheet(`<h2>${esc(room.name)} · ${fmtD(ds)}</h2><p>החדר פנוי בתאריך הזה. לשריון יש לפנות לוועד.</p>`); return; }
+  if(!room.resident_bookable){
+    if(!isInnerBooker()) return;   // דיירים בלי הרשאה רק רואים את היומן
+    const sh = openSheet(`<h2>${esc(room.name)} · ${fmtD(ds)}</h2><p class="meta">יש לך הרשאה לשריין את החדר הזה ישירות, בלי אישור.</p>
+      <form id="ibF"><label class="f" for="ibn">הערה (לא חובה)</label><input id="ibn" type="text" maxlength="300">
+      <div class="row" style="margin-top:14px"><button class="btn pri" type="submit">שריון</button></div></form>`);
+    sh.querySelector("#ibF").onsubmit = async e => { e.preventDefault(); if(await run(() => S.api.innerBook({roomId:S.roomId, date:ds, note:sh.querySelector("#ibn").value.trim()}), "החדר שוריין")){ closeSheet(); render(); } };
+    return;
+  }
   const sh = openSheet(`<h2>בקשת שריון</h2><p><strong>${esc(room.name)} · ${fmtD(ds)}</strong></p>
     <form id="rbF"><label class="f" for="rbn">לאיזה אירוע?</label><input id="rbn" type="text" placeholder="למשל: יום הולדת">
     <label class="f" for="rbf">צילום אסמכתת תשלום מהבנק (חובה)</label><input id="rbf" type="file" accept="image/*,.pdf" required>
@@ -855,6 +870,8 @@ async function infoSheet(iid){
 const aptSort = (a, b) => String(a).localeCompare(String(b), "he", {numeric:true});
 const searchBox = ph => `<input type="search" class="srch" id="aq" placeholder="${ph}" aria-label="${ph}" style="width:100%;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card)">`;
 /* "קבלת התראות על כל תקלה": רק לחברת ניהול, ועד ומנהל מערכת מאושרים */
+const innerChk = p => p.approved && !["committee","admin"].includes(p.role)
+  ? `<label class="chk" style="margin-top:10px;font-weight:400"><input type="checkbox" data-a="inner" data-id="${esc(p.id)}" ${p.inner_room_booker ? "checked" : ""}>הרשאה לשריון החדר הפנימי</label>` : "";
 const allTicketsChk = p => p.approved && ["management","committee","admin"].includes(p.role)
   ? `<label class="chk" style="margin-top:10px;font-weight:400"><input type="checkbox" data-a="ntix" data-id="${esc(p.id)}" ${p.notify_new_tickets ? "checked" : ""}>קבלת התראות במייל על כל תקלה חדשה</label>` : "";
 const userCard = p => p.role === "admin"
@@ -867,7 +884,7 @@ const userCard = p => p.role === "admin"
     <div class="row" style="margin-top:8px"><select data-a="role" data-id="${esc(p.id)}" aria-label="סוג משתמש" style="width:auto">${Object.entries(ROLE).filter(([k]) => k !== "admin").map(([k,l]) => `<option value="${k}" ${p.role===k?"selected":""}>${l}</option>`).join("")}</select>
     ${p.id === S.me.id ? "" : p.approved ? `<button class="btn sm bad" data-a="appr" data-id="${esc(p.id)}" data-v="0">חסימה</button>` : `<button class="btn sm pri" data-a="appr" data-id="${esc(p.id)}" data-v="1" data-mg="${!p.approved && p.requested_role === "management" && p.role === "resident" ? 1 : 0}">אישור</button>`}
     <button class="btn sm" data-a="editU" data-id="${esc(p.id)}">עריכה</button>
-    ${p.id === S.me.id ? "" : `<span class="sp"></span><button class="btn sm bad" data-a="delU" data-id="${esc(p.id)}" data-n="${esc(p.full_name || "")}">מחיקה</button>`}</div>${allTicketsChk(p)}</div>`;
+    ${p.id === S.me.id ? "" : `<span class="sp"></span><button class="btn sm bad" data-a="delU" data-id="${esc(p.id)}" data-n="${esc(p.full_name || "")}">מחיקה</button>`}</div>${allTicketsChk(p)}${innerChk(p)}</div>`;
 
 async function editUserSheet(uid){
   const p = (await S.api.listProfiles()).find(x => x.id === uid);
@@ -1102,6 +1119,7 @@ document.addEventListener("input", e => {
 document.addEventListener("change", async e => {
   if(e.target.id === "langSel"){ try{ localStorage.setItem("lang", e.target.value); }catch{} location.reload(); return; }
   if(e.target.id === "asUser"){ S.api.switchTo(e.target.value); S.view = "news"; return start(); }
+  if(e.target.dataset?.a === "inner"){ await run(() => S.api.updateProfile(e.target.dataset.id, {inner_room_booker: e.target.checked}), e.target.checked ? "ניתנה הרשאה לשריון החדר הפנימי" : "ההרשאה לשריון החדר הפנימי בוטלה"); return; }
   if(e.target.dataset?.a === "ntix"){ await run(() => S.api.updateProfile(e.target.dataset.id, {notify_new_tickets: e.target.checked}), e.target.checked ? "יישלח מייל על כל תקלה חדשה" : "לא יישלחו מיילים על תקלות חדשות"); return; }
   if(e.target.dataset?.a === "role"){ await run(() => S.api.updateProfile(e.target.dataset.id, {role:e.target.value}), "סוג המשתמש עודכן"); }
 });
