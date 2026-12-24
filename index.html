@@ -5,12 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ירושלים 123, ראשון לציון</title>
 <meta name="claude:search" content="אפליקציית דיירים לבניין מגורים: לוח הודעות ועד, דיווח ומעקב תקלות עם תמונות והערות, ויומן השכרת חדרים משותפים עם אישור ועד. מותאמת לטלפון, בעברית, עם שלושה סוגי משתמשים: דייר, חברת ניהול וועד. דומה לאפליקציות ניהול בניין וקהילת דיירים.">
-<meta name="version" content="1.8.0">
+<meta name="version" content="1.10.0">
 <meta name="theme-color" content="#3d6b8c">
 <link rel="manifest" href="manifest.json?v=2">
 <link rel="apple-touch-icon" href="icon-192-v2.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f5f6f8,#121519);--card:light-dark(#fff,#1b1f25);--ink:light-dark(#1f2630,#e6e9ee);--muted:light-dark(#6b7380,#9aa3af);--line:light-dark(#e4e7ec,#2b3139);--brand:#3d6b8c;--brand-txt:light-dark(#3d6b8c,#8fb6d3);--accent:#d08a3c;--soft:light-dark(#edf3f7,#223039);--warn:light-dark(#8a5a12,#e6c07a);--warn-bg:light-dark(#fbf1de,#372d1b);--bad:light-dark(#a33b33,#efa29b);--bad-bg:light-dark(#f9e7e5,#392222);--ok:light-dark(#2d6a46,#93d2ab);--ok-bg:light-dark(#e4f2e9,#1d3227)}
@@ -120,7 +122,7 @@ select.lang{font-size:14px;padding:4px 6px;border-radius:8px;border:1px solid va
 {
 /* ===== הגדרות: אחרי הקמת Supabase מדביקים כאן את שני הערכים. כל עוד ריקים = מצב הדגמה ===== */
 /* מספר גרסה: מתעדכן בכל שינוי שעולה לאוויר (ראו CHANGELOG.md) */
-const APP_VERSION = "1.9.0";
+const APP_VERSION = "1.10.0";
 
 const CONFIG = {
   SUPABASE_URL: "https://nndrdijcozbviaaxxxal.supabase.co",
@@ -245,7 +247,7 @@ function makeDemoApi(){
       {id:22, ticket_id:13, author_id:"u3", body:"הוחלף מחזיר שמן, הדלת נסגרת כעת.", created_at:ago(150)}
     ],
     info:[
-      {id:51, title:"רשת Wi-Fi בלובי", body:"שם הרשת: Building-Lobby\nסיסמה: lobby2027", sort_order:1},
+      {id:51, title:"רשת Wi-Fi בלובי", body:"שם הרשת: Building-Lobby\nסיסמה: lobby2027", wifi:{ssid:"Building-Lobby", sec:"WPA", pass:"lobby2027"}, sort_order:1},
       {id:52, title:"טלפון לפתיחת השער", body:"050-0000000", sort_order:2},
       {id:53, title:"דפיברילטור", body:"מיקום: בלובי, ליד המעליות\nקוד לארון: 1234", sort_order:3},
       {id:54, title:"חברי הוועד", body:"דורית – דירה 12\nאבי – דירה 40\nרחל – דירה 77", sort_order:4},
@@ -378,6 +380,11 @@ function makeDemoApi(){
         if(!staff.length) return;
         return setTimeout(() => toast(`בהדגמה: היה נשלח מייל על התקלה החדשה אל ${staff.map(p => p.full_name).join(", ")}`), 1400);
       }
+      if(kind === "user_pending" || kind === "booking_new"){
+        const vaad = db.profiles.filter(p => p.approved && ["committee","admin"].includes(p.role) && p.id !== cur);
+        if(!vaad.length) return;
+        return setTimeout(() => toast(`בהדגמה: הייתה נשלחת התראה על ${kind === "user_pending" ? "משתמש חדש שממתין לאישור" : "בקשת ההשכרה"} אל ${vaad.map(p => p.full_name).join(", ")}`), 1400);
+      }
       if(kind === "announcement") who = `כל ${db.profiles.filter(p=>p.approved).length} הדיירים המאושרים`;
       else { const t = db.tickets.find(t=>t.id===payload.ticket_id); who = P(t.reporter_id)?.full_name || "המדווח/ת"; }
       setTimeout(() => toast(`בהדגמה: הייתה נשלחת התראה (Push ומייל) אל ${who}`), 1400);
@@ -409,7 +416,7 @@ function makeSupabaseApi(sb){
   return {
     demo:false,
     async session(){ const {data} = await sb.auth.getSession(); return data.session; },
-    onAuth(cb){ sb.auth.onAuthStateChange((ev) => { if(ev === "SIGNED_IN" || ev === "SIGNED_OUT") cb(); }); },
+    onAuth(cb){ sb.auth.onAuthStateChange((ev, ses) => { if(ev === "SIGNED_IN" || ev === "SIGNED_OUT") setTimeout(() => cb(ses?.user?.id || null), 0); }); },
     async signInGoogle(){ ok(await sb.auth.signInWithOAuth({provider:"google", options:{redirectTo: location.origin + location.pathname}})); },
     // כניסה במייל עם קוד בן 6 ספרות (עובד גם באפליקציה שבמסך הבית באייפון)
     async sendCode(email){ ok(await sb.auth.signInWithOtp({email, options:{shouldCreateUser:true}})); },
@@ -419,8 +426,8 @@ function makeSupabaseApi(sb){
     },
     async signOut(){ await sb.auth.signOut(); },
     async me(){
-      const {data:{user}} = await sb.auth.getUser();
-      if(!user) return null;
+      const {data:{session}} = await sb.auth.getSession();
+      if(!session) return null;
       meRow = (ok(await sb.rpc("get_my_profile")) || [])[0] || null;
       return meRow;
     },
@@ -435,8 +442,8 @@ function makeSupabaseApi(sb){
     async setPinned(i, pinned){ ok(await sb.from("announcements").update({pinned}).eq("id", i)); },
     async listInfo(){ return ok(await sb.from("info_items").select("*").order("sort_order").order("id")); },
     async saveInfo(it){
-      if(it.id) ok(await sb.from("info_items").update({title:it.title, body:it.body, updated_at:new Date().toISOString()}).eq("id", it.id));
-      else { const last = ok(await sb.from("info_items").select("sort_order").order("sort_order",{ascending:false}).limit(1)); ok(await sb.from("info_items").insert({title:it.title, body:it.body, sort_order:(last[0]?.sort_order || 0) + 1})); }
+      if(it.id) ok(await sb.from("info_items").update({title:it.title, body:it.body, wifi:it.wifi || null, updated_at:new Date().toISOString()}).eq("id", it.id));
+      else { const last = ok(await sb.from("info_items").select("sort_order").order("sort_order",{ascending:false}).limit(1)); ok(await sb.from("info_items").insert({title:it.title, body:it.body, wifi:it.wifi || null, sort_order:(last[0]?.sort_order || 0) + 1})); }
     },
     async deleteInfo(i){ ok(await sb.from("info_items").delete().eq("id", i)); },
     async moveInfo(a, b){ ok(await sb.from("info_items").update({sort_order:b.sort_order}).eq("id", a.id)); ok(await sb.from("info_items").update({sort_order:a.sort_order}).eq("id", b.id)); },
@@ -519,11 +526,16 @@ function confirmSheet(title, text, yes){
 }
 function closeSheet(){ document.getElementById("ov")?.remove(); }
 
+/* הספרייה של Supabase נטענת במקביל לקובץ הטקסטים, ולא אחריו */
+const LIB = CONFIG.SUPABASE_URL && CONFIG.SUPABASE_PUBLISHABLE_KEY
+  ? new Promise((res, rej) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"; s.onload = res; s.onerror = rej; document.head.appendChild(s); })
+  : null;
 async function boot(){
-  if(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_PUBLISHABLE_KEY){
-    await new Promise((res, rej) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+  if(LIB){
+    await LIB;
     S.api = makeSupabaseApi(window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_PUBLISHABLE_KEY));
-    S.api.onAuth(() => start());
+    /* מרעננים רק כשהמשתמש באמת התחלף (כניסה / יציאה), לא בכל חידוש של החיבור או חזרה לאפליקציה */
+    S.api.onAuth(uid => { if(uid !== (S.me?.id || null)) start(); });
     if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   } else {
     S.api = makeDemoApi();
@@ -533,16 +545,13 @@ async function boot(){
 
 async function start(){
   closeSheet();
-  if(!S.api.demo){
-    const ses = await S.api.session();
-    if(!ses) return renderLogin();
-  }
-  S.me = await S.api.me();
+  const [me, rooms] = await Promise.all([S.api.me(), S.api.listRooms().catch(() => [])]);
+  S.me = me;
   if(!S.me) return renderLogin();
   const needsApt = S.me.role === "resident" && (S.me.requested_role || "resident") === "resident";
   if(!S.me.full_name || (needsApt && (!S.me.apartment || !S.me.occupancy))) return renderProfileForm();
   if(!S.me.approved) return renderWaiting();
-  S.rooms = await S.api.listRooms();
+  S.rooms = rooms.length ? rooms : await S.api.listRooms();
   if(!S.roomId && S.rooms.length) S.roomId = S.rooms[0].id;
   if(!S.month){ const d = new Date(); S.month = new Date(d.getFullYear(), d.getMonth(), 1); }
   if(S.view === "admin" && !isAdmin()) S.view = "news";
@@ -620,7 +629,7 @@ function renderProfileForm(){
   document.getElementById("pf").onsubmit = async e => {
     e.preventDefault();
     const k = kind(), occ = document.querySelector('input[name="po"]:checked')?.value;
-    if(await run(() => S.api.saveMyProfile(document.getElementById("pn").value.trim(), k === "resident" ? document.getElementById("pa").value.trim() : "", k === "resident" ? occ : null, k))) start();
+    if(await run(() => S.api.saveMyProfile(document.getElementById("pn").value.trim(), k === "resident" ? document.getElementById("pa").value.trim() : "", k === "resident" ? occ : null, k))){ await start(); if(S.me && !S.me.approved) S.api.notify("user_pending", {}); }
   };
 }
 function renderWaiting(){
@@ -665,7 +674,7 @@ const ageTxt = t => {
 };
 const tLabel = t => esc(TTYPE[t.type] || "") + (t.type === "fault" && t.category ? ` · ${esc(TCAT[t.category] || "")}` : "");
 async function viewTickets(){
-  const all = await S.api.listTickets();
+  const all = S.tCache = await S.api.listTickets();
   const f = S.tFilter;
   // דיווחים מוסתרים: הוועד רואה אותם רק תחת "מוסתרים"; המדווח רואה את שלו תחת "הדיווחים שלי"
   if(f === "hidden" && !isAdmin()) S.tFilter = "open";
@@ -709,12 +718,12 @@ function newTicketSheet(t){
       : await run(() => S.api.addTicket({...data, file:sh.querySelector("#ti").files[0]}), "הדיווח נשלח");
     b.disabled = false;
     if(!done) return;
-    if(ed){ render(); return ticketSheet(t.id); }
+    if(ed){ await render(); return ticketSheet(t.id); }
     closeSheet(); S.tFilter = "mine"; render(); S.api.notify("ticket_new", {});
   };
 }
 async function ticketSheet(id){
-  const t = (await S.api.listTickets()).find(x => x.id === id);
+  const t = S.tCache?.find(x => x.id === id) || (S.tCache = await S.api.listTickets()).find(x => x.id === id);
   if(!t) return;
   const cm = await S.api.listComments(id);
   const canComment = isStaff() || t.reporter_id === S.me.id;
@@ -852,6 +861,7 @@ async function daySheet(ds){
     e.preventDefault();
     const btn = e.submitter; btn.disabled = true;
     const done = await run(() => S.api.requestBooking({roomId:S.roomId, date:ds, note:sh.querySelector("#rbn").value.trim(), file:sh.querySelector("#rbf").files[0], rules:sh.querySelector("#rbr").checked}), "הבקשה נשלחה לוועד");
+    if(done) S.api.notify("booking_new", {});
     btn.disabled = false;
     if(done){ closeSheet(); render(); }
   };
@@ -861,24 +871,66 @@ async function daySheet(ds){
 async function viewInfo(){
   const items = await S.api.listInfo();
   return `<div class="row"><h2>מידע לדייר</h2><span class="sp"></span>${isAdmin() ? `<button class="btn acc" data-a="infoEdit">הוספת פריט</button>` : ""}</div>
-  ${items.length ? items.map((it, i) => `<div class="card"><div class="row"><h3 data-notr>${esc(it.title)}</h3><span class="sp"></span><button class="btn sm" data-a="infoCopy" data-id="${it.id}">העתקה</button></div>
-    <div class="pre" style="font-size:17px" data-notr>${esc(it.body)}</div>
+  ${items.length ? items.map((it, i) => `<div class="card"><div class="row"><h3 data-notr>${esc(it.title)}</h3><span class="sp"></span>${it.wifi?.ssid ? `<button class="btn sm" data-a="infoQr" data-id="${it.id}">קוד QR</button>` : ""}<button class="btn sm" data-a="infoCopy" data-id="${it.id}">העתקה</button></div>
+    <div style="font-size:17px" data-notr>${infoBody(it.body)}</div>
     ${isAdmin() ? `<div class="row" style="margin-top:8px">
       <button class="btn sm" data-a="infoMove" data-id="${it.id}" data-v="-1" ${i === 0 ? "disabled" : ""} aria-label="הזזה למעלה">↑</button>
       <button class="btn sm" data-a="infoMove" data-id="${it.id}" data-v="1" ${i === items.length - 1 ? "disabled" : ""} aria-label="הזזה למטה">↓</button>
       <span class="sp"></span><button class="btn sm" data-a="infoEdit" data-id="${it.id}">עריכה</button><button class="btn sm bad" data-a="infoDel" data-id="${it.id}">מחיקה</button></div>` : ""}</div>`).join("")
     : `<div class="empty">${isAdmin() ? "עוד לא נוסף מידע. לחצו \"הוספת פריט\"." : "עוד לא נוסף מידע"}</div>`}`;
 }
+/* כל שורה מקבלת כיוון משלה: שורה בלי עברית (סיסמה, מספר, קישור) מוצגת משמאל לימין, כדי שסימנים כמו "!" לא יקפצו לצד השני */
+const infoBody = t => String(t || "").split("\n").map(l => !l.trim() ? "<br>" : /[\u0590-\u05FF\u0600-\u06FF]/.test(l) ? `<div style="white-space:pre-wrap">${esc(l)}</div>` : `<div dir="ltr" style="white-space:pre-wrap;text-align:left">${esc(l)}</div>`).join("");
+/* קוד QR של Wi-Fi לפי התקן הנפוץ: WIFI:T:WPA;S:<רשת>;P:<סיסמה>;; */
+const wifiEsc = v => String(v).replace(/([\\;,:"])/g, "\\$1");
+const wifiPayload = w => `WIFI:T:${w.sec === "nopass" ? "nopass" : w.sec || "WPA"};S:${wifiEsc(w.ssid)};${w.sec === "nopass" ? "" : `P:${wifiEsc(w.pass || "")};`}${w.hidden ? "H:true;" : ""};`;
+let qrLib = null;
+const loadQr = () => qrLib || (qrLib = new Promise((res, rej) => {
+  const s = document.createElement("script");
+  s.src = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js";
+  s.integrity = "sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k"; s.crossOrigin = "anonymous";
+  s.onload = () => res(window.qrcode); s.onerror = () => { qrLib = null; rej(new Error("לא הצלחנו לטעון את קוד ה-QR. נסו שוב.")); };
+  document.head.appendChild(s);
+}));
+async function qrSheet(iid){
+  const it = (await S.api.listInfo()).find(x => x.id === iid);
+  if(!it?.wifi?.ssid) return;
+  const w = it.wifi;
+  const sh = openSheet(`<h2 data-notr>${esc(it.title)}</h2><div id="qrBox" style="background:#fff;border-radius:16px;padding:16px;max-width:320px;margin:8px auto;text-align:center">טוען…</div>
+    <div class="card" style="margin-top:10px"><div class="meta">שם הרשת</div><div dir="ltr" style="font-size:18px;text-align:left" data-notr>${esc(w.ssid)}</div>
+    ${w.sec !== "nopass" ? `<div class="meta" style="margin-top:8px">סיסמה</div><div dir="ltr" style="font-size:18px;text-align:left" data-notr>${esc(w.pass || "")}</div>` : ""}</div>
+    <p class="meta">סורקים את הקוד במצלמה של טלפון אחר, והוא מתחבר לרשת אוטומטית.</p>`);
+  try{
+    const qrcode = await loadQr();
+    qrcode.stringToBytes = qrcode.stringToBytesFuncs["UTF-8"];
+    const q = qrcode(0, "M"); q.addData(wifiPayload(w)); q.make();
+    sh.querySelector("#qrBox").innerHTML = q.createSvgTag({cellSize:8, margin:2, scalable:true});
+    const svg = sh.querySelector("#qrBox svg"); if(svg){ svg.style.width = "100%"; svg.style.height = "auto"; svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "קוד QR לחיבור לרשת"); }
+  }catch(e){ sh.querySelector("#qrBox").textContent = e.message; }
+}
 async function infoSheet(iid){
   const it = iid ? (await S.api.listInfo()).find(x => x.id === iid) : null;
+  const w = it?.wifi || {};
   const sh = openSheet(`<h2>${it ? "עריכת פריט" : "פריט חדש"}</h2><form id="inF">
     <label class="f" for="int">כותרת</label><input id="int" type="text" required maxlength="100" value="${esc(it?.title || "")}" placeholder="למשל: סיסמת Wi-Fi בלובי">
     <label class="f" for="inb">תוכן</label><textarea id="inb" required maxlength="2000" placeholder="אפשר כמה שורות">${esc(it?.body || "")}</textarea>
+    <label class="chk" style="margin-top:12px"><input type="checkbox" id="inq" ${w.ssid ? "checked" : ""}>הצגת קוד QR לחיבור ל-Wi-Fi</label>
+    <div id="inqW" ${w.ssid ? "" : "hidden"}>
+      <label class="f" for="inqs">שם הרשת</label><input id="inqs" type="text" maxlength="64" dir="ltr" value="${esc(w.ssid || "")}">
+      <label class="f" for="inqt">אבטחה</label><select id="inqt"><option value="WPA">סיסמה (WPA/WPA2/WPA3)</option><option value="WEP">סיסמה (WEP – ישן)</option><option value="nopass">רשת פתוחה, בלי סיסמה</option></select>
+      <div id="inqPW"><label class="f" for="inqp">סיסמה</label><input id="inqp" type="text" maxlength="63" dir="ltr" autocomplete="off" value="${esc(w.pass || "")}"></div>
+      <p class="meta">שם הרשת והסיסמה צריכים להיות בדיוק כמו בנתב, כולל אותיות גדולות וקטנות.</p>
+    </div>
     <p class="meta">גלוי לכל הדיירים המאושרים בלבד.</p>
     <div class="row" style="margin-top:6px"><button class="btn pri" type="submit">שמירה</button></div></form>`);
+  const q = sh.querySelector("#inq"), qt = sh.querySelector("#inqt");
+  qt.value = w.sec || "WPA";
+  const syncQ = () => { const on = q.checked; sh.querySelector("#inqW").hidden = !on; sh.querySelector("#inqs").required = on; sh.querySelector("#inqPW").hidden = qt.value === "nopass"; sh.querySelector("#inqp").required = on && qt.value !== "nopass"; };
+  q.onchange = syncQ; qt.onchange = syncQ; syncQ();
   sh.querySelector("#inF").onsubmit = async e => {
     e.preventDefault();
-    if(await run(() => S.api.saveInfo({id: it?.id, title:sh.querySelector("#int").value.trim(), body:sh.querySelector("#inb").value.trim()}), "נשמר")){ closeSheet(); render(); }
+    if(await run(() => S.api.saveInfo({id: it?.id, title:sh.querySelector("#int").value.trim(), body:sh.querySelector("#inb").value.trim(),
+      wifi: q.checked ? {ssid:sh.querySelector("#inqs").value, sec:qt.value, ...(qt.value === "nopass" ? {} : {pass:sh.querySelector("#inqp").value})} : null}), "נשמר")){ closeSheet(); render(); }
   };
 }
 
@@ -930,7 +982,8 @@ async function editUserSheet(uid){
 }
 async function viewAdmin(){
   S.aTab = S.aTab || "pending";
-  const [pend, profs, d] = await Promise.all([S.api.pendingBookings(), S.api.listProfiles(), S.api.listAptData()]);
+  const [pend, d] = await Promise.all([S.api.pendingBookings(), S.api.listAptData()]);
+  const profs = d.profiles;
   const nums = [...new Set([...d.apartments.map(a => a.number), ...d.profiles.filter(p => p.apartment).map(p => p.apartment)])].sort(aptSort);
   const nActive = profs.filter(p => p.approved).length;
   const waiting = profs.filter(p => !p.approved);
@@ -1102,6 +1155,7 @@ document.addEventListener("click", async e => {
   if(a === "newAnn") return newAnnSheet();
   if(a === "pinAnn"){ if(await run(() => S.api.setPinned(+id, v === "1"), v === "1" ? "ההודעה ננעצה למעלה" : "הנעיצה בוטלה")) render(); return; }
   if(a === "infoEdit") return infoSheet(id ? +id : null);
+  if(a === "infoQr") return qrSheet(+id);
   if(a === "infoDel"){ if(await run(() => S.api.deleteInfo(+id), "נמחק")) render(); return; }
   if(a === "infoMove"){
     const items = await S.api.listInfo(); const i = items.findIndex(x => x.id === +id), j = i + (+v);
